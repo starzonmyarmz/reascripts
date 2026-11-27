@@ -244,8 +244,8 @@ end
 
 local function draw_header(w)
   local y = 18
-  ui.text("ReaRMG", PAD, y + 4, "title", C.accent)
-  local title_w = ui.measure("ReaRMG", "title")
+  local title_w, title_h = ui.measure("ReaRMG", "title")
+  ui.text("ReaRMG", PAD, y + (ROW_H - title_h) / 2, "title", C.accent)
   local close_x = w - PAD - CLOSE_SIZE + 6
   local status = resolved and rio.describe(resolved) or ""
   local status_w = close_x - ROW_GAP - PAD - title_w - 10
