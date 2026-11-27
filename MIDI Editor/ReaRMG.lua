@@ -68,13 +68,12 @@ local MORE_ROW_H = 36
 local MORE_LABEL_W = 190
 local MORE_VALUE_W = 56
 local MORE_MENU_MAX_W = 220
-local WIN_W, WIN_H = 460, 400
+local WIN_W, WIN_H = 460, 470
 local CONTEXT_CHECK_FRAMES = 15
 local KEY_ESC, KEY_R, KEY_R_UPPER = 27, 114, 82
 local CLOSE_SIZE = 26
 local KNOB_MIN_CELL = 92
 local SEED_MAX_W = 160
-local PRESETS_MIN_W, PRESETS_MAX_W = 110, 170
 local STATUS_MIN_W = 70
 local SMALL_LINE_H = 18
 local STACK_GAP = 14
@@ -292,18 +291,12 @@ local function draw_header(w)
   ui.text("ReaRMG", PAD, y + 4, "title", C.accent)
   local title_w = ui.measure("ReaRMG", "title")
   local close_x = w - PAD - CLOSE_SIZE + 6
-  local free = close_x - ROW_GAP - PAD - title_w - ROW_GAP
-  local presets_w = clamp(free - STATUS_MIN_W, PRESETS_MIN_W, PRESETS_MAX_W)
-  presets_w = math.min(presets_w, math.max(0, free))
-  local presets_x = close_x - ROW_GAP - presets_w
   local status = resolved and rio.describe(resolved) or ""
-  local status_w = presets_x - PAD - title_w - 20
-  local status_inline = status_w >= STATUS_MIN_W
+  local status_w = close_x - ROW_GAP - PAD - title_w - 10
+  local status_inline = status_w >= STATUS_MIN_W and ui.measure(status, "small") <= status_w
   if status_inline then
-    ui.text(ui.fit(status, "small", status_w), PAD + title_w + 10, y + 7, "small", C.dim)
-  end
-  if presets_w > 0 and ui.dropdown("presets", presets_x, y, presets_w, ROW_H, selected_preset or "Presets", "Presets, saving your own, and random settings") then
-    presets_menu(presets_x, y + ROW_H)
+    local _, th = ui.measure(status, "small")
+    ui.text(status, PAD + title_w + 10, y + (ROW_H - th) / 2, "small", C.dim)
   end
   if ui.close_button("close", close_x, y + (ROW_H - CLOSE_SIZE) / 2, CLOSE_SIZE, "Close and keep the notes. " .. UNDO_KEYS .. " undoes them in one step.") then
     close_requested = true
@@ -327,29 +320,32 @@ local function draw_header(w)
   return y + SECTION_GAP - ROW_GAP - 4
 end
 
-local ROOT_W, SCALE_MIN_W, SCALE_MAX_W, OCTAVE_W, OCTAVE_MAX_W, TO_W, GAP, LABEL_GAP = 56, 110, 240, 52, 110, 20, 6, 10
+local ROOT_W, OCTAVE_W, TO_W, GAP, LABEL_GAP, FIELD_MAX_W = 56, 52, 20, 6, 10, 320
 
 local function field_label(text, x, y)
   local _, th = ui.measure(text, "label")
   ui.text(text, x, y + (ROW_H - th) / 2, "label", C.dim)
 end
 
-local function draw_key(y, w)
-  local avail = w - 2 * PAD
-  local key_label_w = ui.measure("KEY", "label") + LABEL_GAP
-  local range_label_w = ui.measure("RANGE", "label") + LABEL_GAP
-  local range_w = range_label_w + OCTAVE_W * 2 + TO_W
-  local inline_scale_w = avail - key_label_w - ROOT_W - GAP - 16 - range_w
-  local inline = inline_scale_w >= SCALE_MIN_W
-  if not inline then
-    key_label_w = math.max(key_label_w, range_label_w)
-    range_label_w = key_label_w
+local function draw_fields(y, w)
+  local label_w = 0
+  for _, label in ipairs({ "PRESET", "KEY", "RANGE" }) do
+    label_w = math.max(label_w, ui.measure(label, "label"))
   end
-  local scale_w = inline and math.min(SCALE_MAX_W, inline_scale_w) or math.max(0, avail - key_label_w - ROOT_W - GAP)
-  local octave_w = inline and OCTAVE_W or clamp((avail - range_label_w - TO_W) / 2, OCTAVE_W, OCTAVE_MAX_W)
+  label_w = label_w + LABEL_GAP + 4
+  local field_x = PAD + label_w
+  local field_w = math.min(FIELD_MAX_W, w - PAD - field_x)
+  local scale_w = math.max(0, field_w - ROOT_W - GAP)
+  local octave_w = math.max(OCTAVE_W, (field_w - TO_W) / 2)
+
+  field_label("PRESET", PAD, y)
+  if ui.dropdown("presets", field_x, y, field_w, ROW_H, selected_preset or "Choose a starting point", "Presets, saving your own, and random settings") then
+    presets_menu(field_x, y + ROW_H)
+  end
+  y = y + ROW_H + ROW_GAP
 
   field_label("KEY", PAD, y)
-  local x = PAD + key_label_w
+  local x = field_x
   if ui.dropdown("root", x, y, ROOT_W, ROW_H, core.NOTE_NAMES[s.root + 1], "Key: root note and scale") then
     local items = {}
     for i, name in ipairs(core.NOTE_NAMES) do
@@ -378,14 +374,10 @@ local function draw_key(y, w)
       end
     end
   end
-  if inline then
-    x = x + scale_w + 16
-  else
-    x, y = PAD, y + ROW_H + ROW_GAP
-  end
+  y = y + ROW_H + ROW_GAP
 
-  field_label("RANGE", x, y)
-  x = x + range_label_w
+  field_label("RANGE", PAD, y)
+  x = field_x
   local octaves = {}
   for o = -1, 9 do
     octaves[#octaves + 1] = o
@@ -725,7 +717,7 @@ local function frame()
   local mode = resolved and resolved.mode or s.mode
 
   local y = draw_header(w)
-  y = draw_key(y, w)
+  y = draw_fields(y, w)
   y = draw_knobs(y, w, mode)
   y = draw_actions(y, w)
   y = draw_more(y)
