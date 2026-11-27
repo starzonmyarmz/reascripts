@@ -56,7 +56,7 @@ local CLOSE_SIZE = 26
 local KNOB_COLUMNS = 3
 local KNOB_MIN_R, KNOB_MAX_R = 12, 24
 local STATUS_MIN_W = 70
-local SMALL_LINE_H = 19
+local SMALL_LINE_H = 16
 local UNDO_KEYS = ui.IS_MAC and "Cmd+Z" or "Ctrl+Z"
 
 local s = settings.load_last() or settings.sanitize(settings.DEFAULTS)
