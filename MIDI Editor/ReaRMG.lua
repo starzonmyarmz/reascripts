@@ -56,7 +56,7 @@ local KNOB_COLUMNS = { 6, 3 }
 local KNOB_MIN_CELL = 84
 local KNOB_MIN_R, KNOB_MAX_R = 12, 22
 local STATUS_MIN_W = 70
-local SMALL_LINE_H = 18
+local SMALL_LINE_H = 19
 local UNDO_KEYS = ui.IS_MAC and "Cmd+Z" or "Ctrl+Z"
 
 local s = settings.load_last() or settings.sanitize(settings.DEFAULTS)
@@ -504,7 +504,7 @@ local function draw_seed(y, w)
 end
 
 local function draw_actions(y, w)
-  if ui.button("reroll", PAD, y, w - 2 * PAD, REROLL_H, "Re-Roll", {
+  if ui.button("reroll", PAD, y, w - 2 * PAD, REROLL_H, "Re-roll", {
     icon = "dice",
     font = "bold",
     bg = C.accent,

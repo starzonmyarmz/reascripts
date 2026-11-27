@@ -8,11 +8,11 @@ local FACE = M.IS_MAC and "Helvetica Neue" or "Arial"
 local BOLD = string.byte("b")
 
 M.FONTS = {
-  regular = { 1, 13, 0 },
-  small = { 2, 12, 0 },
-  label = { 3, 11, BOLD },
-  bold = { 4, 13, BOLD },
-  title = { 5, 15, BOLD },
+  regular = { 1, 14, 0 },
+  small = { 2, 13, 0 },
+  label = { 3, 12, BOLD },
+  bold = { 4, 14, BOLD },
+  title = { 5, 16, BOLD },
 }
 
 M.C = {
@@ -145,15 +145,22 @@ function M.rect(x, y, w, h, color)
   gfx.rect(S(x), Y(y), S(w), S(h), 1)
 end
 
+local function round(v)
+  return math.floor(v + 0.5)
+end
+
 function M.rrect(x, y, w, h, r, color)
   M.set(color)
-  local sx, sy, sw, sh, sr = S(x), Y(y), S(w), S(h), S(r)
+  local sx, sy = round(S(x)), round(Y(y))
+  local sw, sh = round(S(x + w)) - sx, round(Y(y + h)) - sy
+  local sr = math.min(round(S(r)), sw // 2, sh // 2)
+  local right, bottom = sx + sw - 1 - sr, sy + sh - 1 - sr
   gfx.rect(sx + sr, sy, sw - 2 * sr, sh, 1)
   gfx.rect(sx, sy + sr, sw, sh - 2 * sr, 1)
   gfx.circle(sx + sr, sy + sr, sr, 1, 1)
-  gfx.circle(sx + sw - sr - 1, sy + sr, sr, 1, 1)
-  gfx.circle(sx + sr, sy + sh - sr - 1, sr, 1, 1)
-  gfx.circle(sx + sw - sr - 1, sy + sh - sr - 1, sr, 1, 1)
+  gfx.circle(right, sy + sr, sr, 1, 1)
+  gfx.circle(sx + sr, bottom, sr, 1, 1)
+  gfx.circle(right, bottom, sr, 1, 1)
 end
 
 function M.triangle(x1, y1, x2, y2, x3, y3, color)
@@ -280,11 +287,13 @@ function M.button(id, x, y, w, h, label, opts)
 end
 
 function M.dice(x, y, size, color, pip_color)
+  x, y = round(x), round(y)
   M.rrect(x, y, size, size, size * 0.22, color)
   M.set(pip_color)
   local pip = S(size * 0.09)
+  local sx, sy, ss = round(S(x)), round(Y(y)), round(S(size)) - 1
   for _, p in ipairs({ { 0.27, 0.27 }, { 0.73, 0.27 }, { 0.5, 0.5 }, { 0.27, 0.73 }, { 0.73, 0.73 } }) do
-    dot(S(x + size * p[1]), Y(y + size * p[2]), pip)
+    dot(sx + round(ss * p[1]), sy + round(ss * p[2]), pip)
   end
 end
 
