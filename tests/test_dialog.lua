@@ -237,7 +237,12 @@ test("the version from the script header shows next to the title", function()
     drawstr(str)
   end
   step()
-  eq(seen, "v0.0.0")
+  local script = (arg[0]:match("^(.*)/tests/run%.lua$") or ".") .. "/MIDI Editor/ReaRMG.lua"
+  local file = assert(io.open(script))
+  local version = file:read("a"):match("%-%- @version (%S+)")
+  file:close()
+  ok(version, "the header has a version")
+  eq(seen, "v" .. version)
 end)
 
 test("shift-drag turns a knob five times more finely", function()
