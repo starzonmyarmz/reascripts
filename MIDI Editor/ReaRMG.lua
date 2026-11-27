@@ -37,26 +37,10 @@ local ui = require("ui")
 
 local C = ui.C
 
-local GRIDS = {
-  { 0, "Editor grid" },
-  { 1, "1/4" },
-  { 0.5, "1/8" },
-  { 0.25, "1/16" },
-  { 0.125, "1/32" },
-  { 1 / 3, "1/8 triplet" },
-  { 1 / 6, "1/16 triplet" },
-}
-
 local MOTIFS = {
   { 0, "Off" },
   { 4, "1 bar" },
   { 8, "2 bars" },
-}
-
-local MODES = {
-  { "auto", "Auto" },
-  { "generate", "Generate" },
-  { "repitch", "Re-pitch" },
 }
 
 local PAD = 22
@@ -67,7 +51,7 @@ local REROLL_H = 44
 local MORE_ROW_H = 36
 local MORE_LABEL_W = 190
 local MORE_VALUE_W = 56
-local MORE_MENU_MAX_W = 220
+local SEED_MAX_W = 220
 local WIN_W, WIN_H = 460, 470
 local CONTEXT_CHECK_FRAMES = 15
 local KEY_ESC, KEY_R, KEY_R_UPPER = 27, 114, 82
@@ -83,7 +67,7 @@ local s = settings.load_last() or settings.sanitize(settings.DEFAULTS)
 rio.apply_editor_key(s)
 
 local resolved, snap, err
-local built_mode
+local key_picked = false
 local pooled_ok = false
 local last_key
 local context_sig
@@ -112,9 +96,11 @@ end
 
 local function build()
   teardown()
-  built_mode = s.mode
   last_key = nil
-  local r, e = rio.resolve(s)
+  if not key_picked then
+    rio.apply_editor_key(s)
+  end
+  local r, e = rio.resolve()
   err = e
   if r and r.pooled and not pooled_ok then
     if rio.confirm_pooled(r) then
@@ -187,41 +173,17 @@ local function near(a, b)
   return math.abs(a - b) < 1e-6
 end
 
-local function label_for(list, value)
-  for _, entry in ipairs(list) do
-    if entry[1] == value or (type(value) == "number" and near(entry[1], value)) then
-      return entry[2]
-    end
-  end
-  return tostring(value)
-end
-
-local function list_menu(list, value, x, y)
-  local items = {}
-  for i, entry in ipairs(list) do
-    items[i] = { label = entry[2], checked = entry[1] == value or (type(value) == "number" and near(entry[1], value)), value = entry[1] }
-  end
-  local choice = ui.menu(items, x, y)
-  if choice then
-    return choice.value
-  end
-  return value
-end
-
 local function new_seed()
   s.seed = core.new_seed(rio.entropy())
 end
 
 local function apply_preset(values)
-  local mode = s.mode
   s = settings.sanitize(settings.merge(s, values))
-  s.mode = mode
 end
 
 local function surprise()
-  local mode = s.mode
   s = settings.sanitize(core.surprise(core.rng(core.new_seed(rio.entropy())), s))
-  s.mode, s.follow_key = mode, false
+  key_picked = true
   selected_preset = nil
 end
 
@@ -345,19 +307,20 @@ local function draw_fields(y, w)
 
   field_label("KEY", PAD, y)
   local x = field_x
-  if ui.dropdown("root", x, y, ROOT_W, ROW_H, core.NOTE_NAMES[s.root + 1], "Key: root note and scale") then
+  local key_hint = (not key_picked and rio.editor_key()) and "Key: following the MIDI editor's key snap. Pick one to override it."
+    or "Key: root note and scale"
+  if ui.dropdown("root", x, y, ROOT_W, ROW_H, core.NOTE_NAMES[s.root + 1], key_hint) then
     local items = {}
     for i, name in ipairs(core.NOTE_NAMES) do
       items[i] = { label = name, checked = s.root == i - 1, value = i - 1 }
     end
     local choice = ui.menu(items, x, y + ROW_H)
     if choice then
-      s.root, s.follow_key = choice.value, false
+      s.root, key_picked = choice.value, true
     end
   end
   x = x + ROOT_W + GAP
-  local scale_hint = s.follow_key and "Key. Following the MIDI editor's key snap." or "Key: root note and scale"
-  if ui.dropdown("scale", x, y, scale_w, ROW_H, core.scale_name(s), scale_hint) then
+  if ui.dropdown("scale", x, y, scale_w, ROW_H, core.scale_name(s), key_hint) then
     local items = {}
     for _, scale in ipairs(core.SCALES) do
       items[#items + 1] = { label = scale.name, checked = s.scale == scale.id, value = scale.id }
@@ -367,10 +330,7 @@ local function draw_fields(y, w)
     end
     local choice = ui.menu(items, x, y + ROW_H)
     if choice then
-      s.scale = choice.value
-      if choice.value ~= "custom" then
-        s.follow_key = false
-      end
+      s.scale, key_picked = choice.value, true
     end
   end
   y = y + ROW_H + ROW_GAP
@@ -581,20 +541,10 @@ local function more_slider(y, w, label, key, lo, hi, opts)
   return next_y
 end
 
-local function more_menu(y, w, id, label, list, value, hint)
-  local cx, cy, cw, next_y = more_layout(y, w, label)
-  local dw = math.min(MORE_MENU_MAX_W, cw)
-  local dy = cy + (MORE_ROW_H - ROW_H) / 2
-  if ui.dropdown(id, cx, dy, dw, ROW_H, label_for(list, value), hint) then
-    value = list_menu(list, value, cx, dy + ROW_H)
-  end
-  return value, next_y
-end
-
 local function more_seed(y, w)
   local cx, cy, cw, next_y = more_layout(y, w, "Seed")
   local dy = cy + (MORE_ROW_H - ROW_H) / 2
-  if ui.button("seed", cx, dy, math.min(MORE_MENU_MAX_W, cw), ROW_H, tostring(s.seed), { align = "left", hint = "The seed behind these notes. Click to type one and get a result back." }) then
+  if ui.button("seed", cx, dy, math.min(SEED_MAX_W, cw), ROW_H, tostring(s.seed), { align = "left", hint = "The seed behind these notes. Click to type one and get a result back." }) then
     local value = ask("ReaRMG", "Seed", tostring(s.seed))
     local n = value and math.tointeger(tonumber(value))
     if n then
@@ -633,43 +583,19 @@ local function draw_more_rows(y, w, mode)
     return y
   end
   y = more_seed(y, w)
-  s.mode, y = more_menu(y, w, "mode", "Mode", MODES, s.mode, "Auto re-pitches selected notes in the MIDI editor and generates everywhere else")
   if mode ~= "repitch" then
     y = more_slider(y, w, "Stick to root and fifth", "tonal_pull", 0, 100, { default = settings.DEFAULTS.tonal_pull, hint = "How much more often the root and fifth come up" })
     if s.motif_len > 0 then
       y = more_slider(y, w, "Mutate motif", "mutate", 0, 100, { default = settings.DEFAULTS.mutate, hint = "How much each repeat of the motif changes" })
     end
-    s.grid, y = more_menu(y, w, "grid", "Grid", GRIDS, s.grid, "Editor grid follows the MIDI editor, including swing")
-    y = more_slider(y, w, "Quantize", "quantize", 0, 100, { default = 100, hint = "100% puts notes on the grid. 0% keeps free lengths, like dotted notes off the beat." })
+    y = more_slider(y, w, "Quantize", "quantize", 0, 100, { default = 100, hint = "100% puts notes on the MIDI editor's grid. 0% keeps free lengths, like dotted notes off the beat." })
     y = more_slider(y, w, "Gate", "gate", 5, 100, { default = settings.DEFAULTS.gate, hint = "How much of each step a note fills" })
-  end
-  y = more_slider(y, w, "Repeat notes", "repeat_weight", 0, 2, {
-    step = 0.1,
-    default = settings.DEFAULTS.repeat_weight,
-    hint = "How likely a note repeats the one before it",
-    format = function(v)
-      return string.format("%.1f", v)
-    end,
-  })
-  if mode ~= "repitch" or s.repitch_velocity then
-    y = more_slider(y, w, "Lowest velocity", "vel_min", 1, 127, { format = tostring, default = settings.DEFAULTS.vel_min, hint = "Velocity range for new notes" })
-    y = more_slider(y, w, "Highest velocity", "vel_max", 1, 127, { format = tostring, default = settings.DEFAULTS.vel_max, hint = "Velocity range for new notes" })
-    if s.vel_min > s.vel_max then
-      s.vel_max = s.vel_min
-    end
-  end
-  if mode == "repitch" then
-    s.repitch_velocity, y = more_toggle(y, w, "Re-roll velocities", s.repitch_velocity, "repitch_vel")
   else
-    s.replace, y = more_toggle(y, w, "Replace notes in the range", s.replace, "replace", "Clear the notes in the range before writing")
+    s.repitch_velocity, y = more_toggle(y, w, "Re-roll velocities", s.repitch_velocity, "repitch_vel", "Give re-pitched notes new velocities too")
   end
-  local follow
-  follow, y = more_toggle(y, w, "Follow editor key snap", s.follow_key, "follow", "Use the MIDI editor's key and scale when key snap is on")
-  if follow and not s.follow_key then
-    s.follow_key = true
-    rio.apply_editor_key(s)
+  if mode ~= "repitch" or s.repitch_velocity then
+    y = more_slider(y, w, "Velocity", "velocity", 1, 127, { format = tostring, default = settings.DEFAULTS.velocity, hint = "How hard notes play. Each note varies a little around this." })
   end
-  s.follow_key = follow
   return y + 4
 end
 
@@ -694,9 +620,7 @@ local function frame()
   end
 
   frame_count = frame_count + 1
-  if s.mode ~= built_mode then
-    build()
-  elseif frame_count % CONTEXT_CHECK_FRAMES == 0 and rio.context_signature() ~= context_sig then
+  if frame_count % CONTEXT_CHECK_FRAMES == 0 and rio.context_signature() ~= context_sig then
     commit()
     build()
   end
@@ -713,7 +637,7 @@ local function frame()
 
   ui.begin_frame()
   local w = ui.width()
-  local mode = resolved and resolved.mode or s.mode
+  local mode = resolved and resolved.mode or "generate"
 
   local y = draw_header(w)
   y = draw_fields(y, w)
@@ -723,8 +647,11 @@ local function frame()
   y = draw_more_rows(y, w, mode)
 
   local idle_hint = gfx.dock(-1) & 1 == 1 and "Right-click the panel to undock it" or "Right-click the panel to dock it"
-  local hint_h = ui.text_wrapped(ui.hint or idle_hint, PAD, y + 6, w - 2 * PAD, "small", C.dim, SMALL_LINE_H)
-  local content_h = y + 6 + hint_h + PAD
+  y = y + ROW_GAP
+  ui.rect(PAD, y, w - 2 * PAD, 1, C.border)
+  y = y + ROW_GAP + 2
+  local hint_h = ui.text_wrapped(ui.hint or idle_hint, PAD, y, w - 2 * PAD, "small", C.dim, SMALL_LINE_H)
+  local content_h = y + hint_h + PAD
 
   local max_scroll = math.max(0, content_h - ui.height())
   if ui.mouse.wheel ~= 0 and not ui.mouse.wheel_used then

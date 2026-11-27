@@ -199,7 +199,7 @@ test("nothing is drawn past the right edge at any width, with More open", functi
     local more = ui.rects.more
     click(g, more.x + 5, more.y + 5, step)
     step()
-    ok(ui.rects.more_repeat_weight, mode .. ": More opened")
+    ok(ui.rects.seed, mode .. ": More opened")
     for logical_w = 640, 240, -20 do
       g.w = logical_w * 2
       step()

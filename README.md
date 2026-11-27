@@ -33,7 +33,7 @@ What it works on depends on where you run it:
 | Arrange view, MIDI items selected | Generates over the time selection, or the whole item |
 | Arrange view, a track and a time selection | Creates a MIDI item and generates into it |
 
-The Mode menu overrides this.
+Notes land on the MIDI editor's grid, swing included, so change the editor's grid to get triplets or 1/32s.
 
 Three actions come with it, in both the Main and MIDI Editor sections:
 

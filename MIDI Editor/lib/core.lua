@@ -45,6 +45,8 @@ end
 
 local MASK = 0xffffffff
 local EPS = 1e-9
+local REPEAT_WEIGHT = 0.4
+local VELOCITY_SPREAD = 12
 
 local function fmix32(h)
   h = h & MASK
@@ -242,7 +244,7 @@ function M.step(rng, s, pool, from, exclude)
     local j = M.reflect(from + d, n)
     if not (exclude and exclude[pool[j].pitch]) then
       local a = math.abs(d)
-      local leap_weight = a == 0 and s.repeat_weight or 1 / (1 + 0.5 * (a - 1))
+      local leap_weight = a == 0 and REPEAT_WEIGHT or 1 / (1 + 0.5 * (a - 1))
       weights[j] = weights[j] + degree_weight(s, pool[j].interval) * leap_weight
     end
   end
@@ -274,10 +276,7 @@ function M.quantize(qn, grid, swing, strength)
   return qn + (M.snap(qn, grid, swing) - qn) * strength
 end
 
-function M.resolve_grid(s, ctx)
-  if s.grid and s.grid > 0 then
-    return s.grid, 0
-  end
+function M.resolve_grid(ctx)
   local grid = ctx.grid and ctx.grid > 0 and ctx.grid or 0.25
   return grid, ctx.swing or 0
 end
@@ -287,7 +286,7 @@ local function clamp(v, lo, hi)
 end
 
 local function velocity(rng, s)
-  return clamp(rng:int(s.vel_min, s.vel_max), 1, 127)
+  return clamp(rng:int(s.velocity - VELOCITY_SPREAD, s.velocity + VELOCITY_SPREAD), 1, 127)
 end
 
 local function length_choices(s)
@@ -379,7 +378,7 @@ function M.generate(s, ctx)
     melody(rng, s, pool, events)
   end
 
-  local grid, swing = M.resolve_grid(s, ctx)
+  local grid, swing = M.resolve_grid(ctx)
   local strength = clamp(s.quantize, 0, 100) / 100
   local gate = clamp(s.gate, 5, 100) / 100
   local min_len = math.min(grid, 0.25) * 0.25
@@ -513,7 +512,6 @@ function M.surprise(rng, s)
   out.high_octave = out.low_octave + rng:int(1, 2)
   out.max_leap = rng:int(1, 4)
   out.tonal_pull = rng:pick({ 0, 20, 40, 60, 80 })
-  out.repeat_weight = rng:pick({ 0, 0.2, 0.4, 0.8 })
   out.rest = rng:pick({ 0, 10, 20, 30 })
   out.lengths = rng:pick({ "short", "mixed", "mixed", "long", "very_long" })
   out.quantize = rng:pick({ 100, 100, 100, 75, 50 })

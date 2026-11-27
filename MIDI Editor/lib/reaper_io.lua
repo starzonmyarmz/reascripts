@@ -29,9 +29,6 @@ function M.editor_key()
 end
 
 function M.apply_editor_key(s)
-  if not s.follow_key then
-    return s, false
-  end
   local key = M.editor_key()
   if not key then
     return s, false
@@ -112,82 +109,40 @@ function M.is_pooled(item)
   return false
 end
 
-local function span_of(notes)
-  local s, e = math.huge, -math.huge
-  for _, n in ipairs(notes) do
-    s = math.min(s, n.start_qn)
-    e = math.max(e, n.end_qn)
-  end
-  return s, e
-end
-
-local function within(lo, hi)
-  return function(n)
-    return n.start_qn >= lo - EPS and n.start_qn < hi - EPS
-  end
-end
-
 local function selected(n)
   return n.sel
 end
 
-local function editor_target(s, take, ts_qn, warnings)
+local function editor_target(take, ts_qn, warnings)
   local item_s, item_e = item_range(take, warnings)
   local sel = M.read_notes(take, selected)
-  local mode = s.mode
-  if mode == "auto" then
-    mode = #sel > 0 and "repitch" or "generate"
-  end
-  if mode == "repitch" then
-    local notes = sel
-    if #notes == 0 then
-      notes = M.read_notes(take, ts_qn and within(ts_qn[1], ts_qn[2]) or nil)
-    end
-    if #notes == 0 then
-      return nil, "There are no notes to re-pitch. Select some notes, or switch to Generate."
-    end
-    return { take = take, mode = mode, notes = notes }
-  end
-  local lo, hi
-  if ts_qn then
-    lo, hi = ts_qn[1], ts_qn[2]
-  elseif #sel > 0 then
-    lo, hi = span_of(sel)
-  else
-    lo, hi = item_s, item_e
-  end
-  lo, hi = math.max(lo, item_s), math.min(hi, item_e)
-  if hi <= lo + EPS then
-    return nil, "The time selection doesn't overlap this MIDI item."
-  end
-  return { take = take, mode = mode, start_qn = lo, end_qn = hi }
-end
-
-local function arrange_target(s, take, ts_qn, warnings)
-  local item_s, item_e = item_range(take, warnings)
-  local overlaps = ts_qn and ts_qn[2] > item_s + EPS and ts_qn[1] < item_e - EPS
-  if ts_qn and not overlaps then
-    return nil
-  end
-  local mode = s.mode == "auto" and "generate" or s.mode
-  if mode == "repitch" then
-    local notes = M.read_notes(take, selected)
-    if #notes == 0 then
-      notes = M.read_notes(take, ts_qn and within(ts_qn[1], ts_qn[2]) or nil)
-    end
-    if #notes == 0 then
-      return nil
-    end
-    return { take = take, mode = mode, notes = notes }
+  if #sel > 0 then
+    return { take = take, mode = "repitch", notes = sel }
   end
   local lo, hi = item_s, item_e
   if ts_qn then
     lo, hi = math.max(lo, ts_qn[1]), math.min(hi, ts_qn[2])
   end
-  return { take = take, mode = mode, start_qn = lo, end_qn = hi }
+  if hi <= lo + EPS then
+    return nil, "The time selection doesn't overlap this MIDI item."
+  end
+  return { take = take, mode = "generate", start_qn = lo, end_qn = hi }
 end
 
-function M.resolve(s)
+local function arrange_target(take, ts_qn, warnings)
+  local item_s, item_e = item_range(take, warnings)
+  local overlaps = ts_qn and ts_qn[2] > item_s + EPS and ts_qn[1] < item_e - EPS
+  if ts_qn and not overlaps then
+    return nil
+  end
+  local lo, hi = item_s, item_e
+  if ts_qn then
+    lo, hi = math.max(lo, ts_qn[1]), math.min(hi, ts_qn[2])
+  end
+  return { take = take, mode = "generate", start_qn = lo, end_qn = hi }
+end
+
+function M.resolve()
   local warnings = {}
   local targets = {}
   local ts, te = time_selection()
@@ -196,7 +151,7 @@ function M.resolve(s)
   local editor = reaper.MIDIEditor_GetActive()
   local editor_take = editor and reaper.MIDIEditor_GetTake(editor)
   if M.in_midi_editor() and editor_take and reaper.ValidatePtr2(0, editor_take, "MediaItem_Take*") then
-    local target, err = editor_target(s, editor_take, ts_qn, warnings)
+    local target, err = editor_target(editor_take, ts_qn, warnings)
     if not target then
       return nil, err
     end
@@ -205,7 +160,7 @@ function M.resolve(s)
     for i = 0, reaper.CountSelectedMediaItems(0) - 1 do
       local take = reaper.GetActiveTake(reaper.GetSelectedMediaItem(0, i))
       if take and reaper.TakeIsMIDI(take) then
-        local target = arrange_target(s, take, ts_qn, warnings)
+        local target = arrange_target(take, ts_qn, warnings)
         if target then
           targets[#targets + 1] = target
         end
@@ -213,10 +168,10 @@ function M.resolve(s)
     end
     if #targets == 0 then
       local track = reaper.GetSelectedTrack(0, 0)
-      if ts and track and s.mode ~= "repitch" then
+      if ts and track then
         targets[1] = { create = { track = track, ts = ts, te = te }, mode = "generate", start_qn = ts_qn[1], end_qn = ts_qn[2] }
       elseif reaper.CountSelectedMediaItems(0) > 0 then
-        return nil, "Nothing to work on: the selected items aren't MIDI, have no notes, or sit outside the time selection."
+        return nil, "Nothing to work on: the selected items aren't MIDI, or sit outside the time selection."
       else
         return nil, "Select a MIDI item, open one in the MIDI editor, or select a track and make a time selection."
       end
@@ -332,9 +287,7 @@ function M.write_target(s, t)
   else
     local grid, swing = M.grid_ctx(take)
     local notes = core.generate(s, { start_qn = t.start_qn, end_qn = t.end_qn, grid = grid, swing = swing })
-    if s.replace then
-      delete_range(take, t.start_qn, t.end_qn)
-    end
+    delete_range(take, t.start_qn, t.end_qn)
     reaper.MIDI_SelectAll(take, false)
     for _, n in ipairs(notes) do
       local sp = reaper.MIDI_GetPPQPosFromProjQN(take, n.start_qn)
@@ -399,7 +352,7 @@ function M.apply(s, resolved)
 end
 
 function M.run_headless(s)
-  local resolved, err = M.resolve(s)
+  local resolved, err = M.resolve()
   if not resolved then
     reaper.MB(err, "ReaRMG", 0)
     return false

@@ -7,27 +7,21 @@ local M = {}
 M.SECTION = "ReaRMG"
 
 M.DEFAULTS = {
-  mode = "auto",
   root = 0,
   scale = "minor",
   scale_string = "",
-  follow_key = true,
   low_octave = 3,
   high_octave = 4,
   max_leap = 3,
   tonal_pull = 40,
-  repeat_weight = 0.4,
-  grid = 0,
   quantize = 100,
   rest = 15,
   thin = 0,
   lengths = "mixed",
   gate = 90,
-  vel_min = 80,
-  vel_max = 110,
+  velocity = 95,
   motif_len = 0,
   mutate = 25,
-  replace = true,
   repitch_velocity = false,
   seed = 1,
 }
@@ -67,7 +61,6 @@ M.PRESETS = {
       high_octave = 5,
       max_leap = 2,
       tonal_pull = 40,
-      repeat_weight = 0,
       rest = 0,
       lengths = "short",
       gate = 60,
@@ -86,8 +79,7 @@ M.PRESETS = {
       rest = 30,
       lengths = "very_long",
       gate = 100,
-      vel_min = 60,
-      vel_max = 80,
+      velocity = 70,
       motif_len = 0,
     },
   },
@@ -99,20 +91,15 @@ local RANGES = {
   high_octave = { -1, 9, true },
   max_leap = { 1, 12, true },
   tonal_pull = { 0, 100, true },
-  repeat_weight = { 0, 5 },
-  grid = { 0, 4 },
   quantize = { 0, 100, true },
   rest = { 0, 95, true },
   thin = { 0, 100, true },
   gate = { 5, 100, true },
-  vel_min = { 1, 127, true },
-  vel_max = { 1, 127, true },
+  velocity = { 1, 127, true },
   motif_len = { 0, 16 },
   mutate = { 0, 100, true },
   seed = { 1, 0x7fffffff, true },
 }
-
-local MODES = { auto = true, generate = true, repitch = true }
 
 function M.copy(s)
   local out = {}
@@ -149,14 +136,8 @@ function M.sanitize(s)
     end
     out[k] = v
   end
-  if not MODES[out.mode] then
-    out.mode = M.DEFAULTS.mode
-  end
   if out.low_octave > out.high_octave then
     out.low_octave, out.high_octave = out.high_octave, out.low_octave
-  end
-  if out.vel_min > out.vel_max then
-    out.vel_min, out.vel_max = out.vel_max, out.vel_min
   end
   if core.lengths_for(out.lengths).id ~= out.lengths then
     out.lengths = M.DEFAULTS.lengths
@@ -276,9 +257,7 @@ function M.load_preset(name)
 end
 
 function M.save_preset(name, s)
-  local values = M.copy(s)
-  values.mode = nil
-  reaper.SetExtState(M.SECTION, "preset." .. escape(name), M.encode(values), true)
+  reaper.SetExtState(M.SECTION, "preset." .. escape(name), M.encode(s), true)
   local names = M.preset_names()
   for _, existing in ipairs(names) do
     if existing == name then
