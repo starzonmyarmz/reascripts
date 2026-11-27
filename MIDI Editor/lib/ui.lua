@@ -9,8 +9,8 @@ local BOLD = string.byte("b")
 
 M.FONTS = {
   regular = { 1, 13, 0 },
-  small = { 2, 11, 0 },
-  label = { 3, 10, BOLD },
+  small = { 2, 12, 0 },
+  label = { 3, 11, BOLD },
   bold = { 4, 13, BOLD },
   title = { 5, 15, BOLD },
 }
@@ -22,7 +22,7 @@ M.C = {
   frame_active = 0x3D4048FF,
   border = 0x30333AFF,
   text = 0xE8E6E1FF,
-  dim = 0x8C9099FF,
+  dim = 0xA3A7AFFF,
   faint = 0x5A5E66FF,
   accent = 0xF2A33AFF,
   accent_hi = 0xFFBD5CFF,

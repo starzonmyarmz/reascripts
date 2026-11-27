@@ -73,12 +73,11 @@ local CONTEXT_CHECK_FRAMES = 15
 local KEY_ESC, KEY_R, KEY_R_UPPER = 27, 114, 82
 local CLOSE_SIZE = 26
 local KNOB_MIN_CELL = 92
-local SEED_MIN_W = 90
 local SEED_MAX_W = 160
-local REROLL_MIN_W, REROLL_MAX_W = 140, 220
 local PRESETS_MIN_W, PRESETS_MAX_W = 110, 170
 local STATUS_MIN_W = 70
-local SMALL_LINE_H = 16
+local SMALL_LINE_H = 18
+local STACK_GAP = 14
 local MORE_STACK_BELOW = 330
 local UNDO_KEYS = ui.IS_MAC and "Cmd+Z" or "Ctrl+Z"
 
@@ -541,14 +540,7 @@ local function draw_knobs(y, w, mode)
 end
 
 local function draw_actions(y, w)
-  local avail = w - 2 * PAD
-  local seed_label_w = ui.measure("SEED", "label") + 10
-  local reroll_w = clamp(avail * 0.45, REROLL_MIN_W, REROLL_MAX_W)
-  local inline = avail - reroll_w - 20 - seed_label_w >= SEED_MIN_W
-  if not inline then
-    reroll_w = avail
-  end
-  if ui.button("reroll", PAD, y, reroll_w, REROLL_H, "RE-ROLL", {
+  if ui.button("reroll", PAD, y, w - 2 * PAD, REROLL_H, "RE-ROLL", {
     font = "bold",
     bg = C.accent,
     bg_hover = C.accent_hi,
@@ -560,21 +552,6 @@ local function draw_actions(y, w)
     new_seed()
   end
 
-  local x = PAD + reroll_w + 20
-  if not inline then
-    x, y = PAD, y + REROLL_H + ROW_GAP
-  end
-  local _, th = ui.measure("SEED", "label")
-  ui.text("SEED", x, y + (REROLL_H - th) / 2, "label", C.dim)
-  x = x + seed_label_w
-  local seed_w = inline and math.min(SEED_MAX_W, w - PAD - x) or w - PAD - x
-  if ui.button("seed", x, y + (REROLL_H - ROW_H) / 2, seed_w, ROW_H, tostring(s.seed), { hint = "Click to type a seed and get a result back" }) then
-    local value = ask("ReaRMG", "Seed", tostring(s.seed))
-    local n = value and math.tointeger(tonumber(value))
-    if n then
-      s.seed = math.max(1, math.min(0x7fffffff, n))
-    end
-  end
   return y + REROLL_H + SECTION_GAP
 end
 
@@ -584,7 +561,7 @@ local function more_layout(y, w, label)
   if w < MORE_STACK_BELOW then
     ui.text(ui.fit(label, "regular", avail), PAD, y, "regular", C.dim)
     local cy = y + th + 4
-    return PAD, cy, avail, cy + MORE_ROW_H - 4
+    return PAD, cy, avail, cy + MORE_ROW_H + STACK_GAP
   end
   local label_w = clamp(avail * 0.42, 120, MORE_LABEL_W)
   ui.text(ui.fit(label, "regular", label_w - 8), PAD, y + (MORE_ROW_H - th) / 2, "regular", C.dim)
@@ -610,6 +587,19 @@ local function more_menu(y, w, id, label, list, value, hint)
     value = list_menu(list, value, cx, dy + ROW_H)
   end
   return value, next_y
+end
+
+local function more_seed(y, w)
+  local cx, cy, cw, next_y = more_layout(y, w, "Seed")
+  local dy = cy + (MORE_ROW_H - ROW_H) / 2
+  if ui.button("seed", cx, dy, math.min(SEED_MAX_W, cw), ROW_H, tostring(s.seed), { hint = "The seed behind these notes. Click to type one and get a result back." }) then
+    local value = ask("ReaRMG", "Seed", tostring(s.seed))
+    local n = value and math.tointeger(tonumber(value))
+    if n then
+      s.seed = math.max(1, math.min(0x7fffffff, n))
+    end
+  end
+  return next_y
 end
 
 local function more_toggle(y, w, label, on, id, hint)
@@ -640,6 +630,7 @@ local function draw_more_rows(y, w, mode)
   if not more_open then
     return y
   end
+  y = more_seed(y, w)
   s.mode, y = more_menu(y, w, "mode", "Mode", MODES, s.mode, "Auto re-pitches selected notes in the MIDI editor and generates everywhere else")
   if mode ~= "repitch" then
     y = more_slider(y, w, "Stick to root and fifth", "tonal_pull", 0, 100, { default = settings.DEFAULTS.tonal_pull, hint = "How much more often the root and fifth come up" })
@@ -730,7 +721,7 @@ local function frame()
   y = draw_more_rows(y, w, mode)
 
   local idle_hint = gfx.dock(-1) & 1 == 1 and "Right-click the panel to undock it" or "Right-click the panel to dock it"
-  local hint_h = ui.text_wrapped(ui.hint or idle_hint, PAD, y + 6, w - 2 * PAD, "small", C.faint, SMALL_LINE_H)
+  local hint_h = ui.text_wrapped(ui.hint or idle_hint, PAD, y + 6, w - 2 * PAD, "small", C.dim, SMALL_LINE_H)
   local content_h = y + 6 + hint_h + PAD
 
   local max_scroll = math.max(0, content_h - ui.height())
