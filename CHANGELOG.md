@@ -7,7 +7,7 @@ What changed for people using ReaRMG, newest first. Code-only work stays in the 
 - Re-roll and Repeat last actions write random notes in a key without opening the panel. Run from the MIDI editor with notes selected, they re-pitch those notes and keep the rhythm. Otherwise they generate over the time selection or the selected item.
 - The ReaRMG panel previews notes live as you turn its knobs for length (short, medium, long or mixed), rests, gate, leap, pull toward the root, motif, mutation, quantize and velocity variation, and pick the key and octave range. Notes follow the MIDI editor's grid and swing. Close the panel to keep the notes; one undo removes everything it wrote.
 - Needs nothing but REAPER: no ReaImGui or SWS.
-- The panel follows what you select while it's open, and docks like any REAPER window.
+- The panel follows what you select while it's open. Right-click it to dock it or pick an accent colour: amber, teal, coral, violet or lime.
 - Press R to re-roll with a new seed, or type a seed to get a result back.
 - Presets for Melody, Bassline, Arp and Sparse pad, plus saving your own. Surprise me, in the presets menu, randomizes the settings themselves.
 - Motif mode repeats a one- or two-bar phrase with small changes.

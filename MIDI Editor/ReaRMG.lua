@@ -72,6 +72,7 @@ local close_requested = false
 local knob_state = {}
 
 local dock, win_x, win_y = settings.load_window()
+ui.set_accent(settings.load_accent())
 
 local function restore_preview()
   if resolved and snap then
@@ -509,16 +510,25 @@ end
 
 local function panel_menu()
   local docked = gfx.dock(-1) & 1 == 1
-  local choice = ui.menu({
+  local items = {
     { label = docked and "Undock panel" or "Dock panel", action = "dock" },
-  }, ui.mouse.x, ui.mouse.y)
-  if choice and choice.action == "dock" then
-    if docked then
-      gfx.dock(0)
-    else
-      local saved = settings.load_window()
-      gfx.dock(saved & 1 == 1 and saved or 1)
-    end
+    { separator = true },
+  }
+  for _, a in ipairs(ui.ACCENTS) do
+    items[#items + 1] = { label = "Accent: " .. a.name, checked = ui.accent == a.id, accent = a.id }
+  end
+  local choice = ui.menu(items, ui.mouse.x, ui.mouse.y)
+  if not choice then
+    return
+  end
+  if choice.accent then
+    ui.set_accent(choice.accent)
+    settings.save_accent(choice.accent)
+  elseif docked then
+    gfx.dock(0)
+  else
+    local saved = settings.load_window()
+    gfx.dock(saved & 1 == 1 and saved or 1)
   end
 end
 
@@ -553,7 +563,8 @@ local function frame()
   y = draw_seed(y, w)
   y = draw_actions(y, w)
 
-  local idle_hint = gfx.dock(-1) & 1 == 1 and "Right-click the panel to undock it" or "Right-click the panel to dock it"
+  local idle_hint = gfx.dock(-1) & 1 == 1 and "Right-click the panel to undock it or change its colour"
+    or "Right-click the panel to dock it or change its colour"
   y = y + ROW_GAP
   ui.rect(PAD, y, w - 2 * PAD, 1, C.border)
   y = y + ROW_GAP + 2

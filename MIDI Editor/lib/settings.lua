@@ -234,6 +234,14 @@ function M.save_last(s)
   reaper.SetExtState(M.SECTION, "last", M.encode(s), true)
 end
 
+function M.load_accent()
+  return reaper.GetExtState(M.SECTION, "accent")
+end
+
+function M.save_accent(id)
+  reaper.SetExtState(M.SECTION, "accent", id, true)
+end
+
 function M.load_window()
   local dock, x, y = reaper.GetExtState(M.SECTION, "window"):match("^(%-?%d+),(%-?%d+),(%-?%d+)$")
   return tonumber(dock) or 0, tonumber(x), tonumber(y)

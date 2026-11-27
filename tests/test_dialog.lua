@@ -241,6 +241,23 @@ test("right-clicking the panel docks and undocks it", function()
   eq(g.dock_state, 0, "undocked")
 end)
 
+test("the right-click menu picks an accent colour and remembers it", function()
+  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+  step()
+  local ui = require("ui")
+  eq(ui.accent, "amber", "amber by default")
+  g.menu_choice = 3
+  g.mouse_x, g.mouse_y, g.mouse_cap = 400, 600, 2
+  step()
+  g.mouse_cap = 0
+  step()
+  eq(g.last_menu, "Dock panel||!Accent: Amber|Accent: Teal|Accent: Coral|Accent: Violet|Accent: Lime")
+  eq(ui.accent, "teal")
+  eq(ui.C.accent, 0x2EC4B6FF)
+  local settings = require("settings")
+  eq(settings.load_accent(), "teal")
+end)
+
 test("dialog shows an error instead of crashing when there's nothing to work on", function()
   local step, g = run_dialog({})
   ok(step(3))

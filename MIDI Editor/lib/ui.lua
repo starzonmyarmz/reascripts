@@ -40,6 +40,27 @@ M.C = {
   knob_pointer = 0xF4F2EDFF,
 }
 
+M.ACCENTS = {
+  { id = "amber", name = "Amber", base = 0xF2A33AFF, hi = 0xFFBD5CFF, lo = 0xC98221FF },
+  { id = "teal", name = "Teal", base = 0x2EC4B6FF, hi = 0x5AD8CCFF, lo = 0x1F9A8FFF },
+  { id = "coral", name = "Coral", base = 0xFF7A6BFF, hi = 0xFF9A8EFF, lo = 0xD85E50FF },
+  { id = "violet", name = "Violet", base = 0xA98BFFFF, hi = 0xC0A9FFFF, lo = 0x8566E0FF },
+  { id = "lime", name = "Lime", base = 0xA6D94AFF, hi = 0xBDE870FF, lo = 0x82B22FFF },
+}
+
+M.accent = "amber"
+
+function M.set_accent(id)
+  for _, a in ipairs(M.ACCENTS) do
+    if a.id == id then
+      M.C.accent, M.C.accent_hi, M.C.accent_lo = a.base, a.hi, a.lo
+      M.accent = id
+      return true
+    end
+  end
+  return false
+end
+
 local KNOB_SWEEP_START = 0.75 * math.pi
 local KNOB_SWEEP = 1.5 * math.pi
 local KNOB_DRAG_PIXELS = 160
