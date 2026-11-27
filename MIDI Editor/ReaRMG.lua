@@ -73,7 +73,6 @@ local CONTEXT_CHECK_FRAMES = 15
 local KEY_ESC, KEY_R, KEY_R_UPPER = 27, 114, 82
 local CLOSE_SIZE = 26
 local KNOB_MIN_CELL = 92
-local SEED_MAX_W = 160
 local STATUS_MIN_W = 70
 local SMALL_LINE_H = 18
 local STACK_GAP = 14
@@ -595,7 +594,7 @@ end
 local function more_seed(y, w)
   local cx, cy, cw, next_y = more_layout(y, w, "Seed")
   local dy = cy + (MORE_ROW_H - ROW_H) / 2
-  if ui.button("seed", cx, dy, math.min(SEED_MAX_W, cw), ROW_H, tostring(s.seed), { hint = "The seed behind these notes. Click to type one and get a result back." }) then
+  if ui.button("seed", cx, dy, math.min(MORE_MENU_MAX_W, cw), ROW_H, tostring(s.seed), { align = "left", hint = "The seed behind these notes. Click to type one and get a result back." }) then
     local value = ask("ReaRMG", "Seed", tostring(s.seed))
     local n = value and math.tointeger(tonumber(value))
     if n then

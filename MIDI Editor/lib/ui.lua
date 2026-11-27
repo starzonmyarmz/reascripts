@@ -265,7 +265,11 @@ function M.button(id, x, y, w, h, label, opts)
   local font = opts.font or "regular"
   local _, th = M.measure(label, font)
   local color = opts.disabled and M.C.faint or opts.color or M.C.text
-  M.text(label, x, y + (h - th) / 2, font, color, "center", w)
+  if opts.align == "left" then
+    M.text(M.fit(label, font, w - 22), x + 11, y + (h - th) / 2, font, color)
+  else
+    M.text(label, x, y + (h - th) / 2, font, color, "center", w)
+  end
   M.hover_hint(x, y, w, h, opts.hint)
   return clicked
 end
