@@ -29,7 +29,7 @@ local dir = debug.getinfo(1, "S").source:match("@?(.*[/\\])")
 package.path = dir .. "lib/?.lua;" .. package.path
 
 if not reaper.ImGui_GetBuiltinPath then
-  local msg = "The ReaRMG dialog needs ReaImGui. Install it from ReaPack (ReaTeam Extensions), then run ReaRMG again."
+  local msg = "The ReaRMG dialog needs ReaImGui. Install it from ReaPack (ReaTeam Extensions), restart REAPER, then run ReaRMG again.\n\nAlready installed it? Restart REAPER: extensions only load at startup."
   if reaper.ReaPack_BrowsePackages then
     reaper.MB(msg .. "\n\nReaPack will open on the ReaImGui package.", "ReaRMG", 0)
     reaper.ReaPack_BrowsePackages("ReaImGui")
