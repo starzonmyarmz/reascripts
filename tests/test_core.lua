@@ -229,7 +229,7 @@ test("tonal pull makes the root come up more often", function()
 end)
 
 test("repitch keeps rhythm, stays in key and is reproducible", function()
-  local s = defaults({ seed = 21, root = 4, scale = "major" })
+  local s = defaults({ seed = 21, root = 4, scale = "major", vel_variation = 0 })
   local notes = {}
   for i = 0, 15 do
     notes[#notes + 1] = { idx = i, start_qn = i * 0.5, end_qn = i * 0.5 + 0.4, pitch = 60, vel = 100, muted = false }
@@ -240,9 +240,42 @@ test("repitch keeps rhythm, stays in key and is reproducible", function()
   for i, c in ipairs(a) do
     eq(c.pitch, b[i].pitch)
     ok(in_scale(s, c.pitch))
-    eq(c.vel, 100, "velocity kept by default")
+    eq(c.vel, 100, "0% variation keeps velocities")
     eq(c.muted, false, "no thinning by default")
   end
+end)
+
+test("velocity variation spreads velocities around the base without reshuffling notes", function()
+  local function run(variation)
+    local s = defaults({ seed = 3, vel_variation = variation })
+    return core.generate(s, { start_qn = 0, end_qn = 32, grid = 0.25, swing = 0 })
+  end
+  local flat, wide = run(0), run(100)
+  eq(#flat, #wide, "same notes either way")
+  local lo, hi = 127, 1
+  for i, n in ipairs(flat) do
+    eq(n.vel, 96, "0% plays every note at the same level")
+    eq(n.pitch, wide[i].pitch)
+    lo, hi = math.min(lo, wide[i].vel), math.max(hi, wide[i].vel)
+  end
+  ok(lo >= 56 and hi <= 127, "100% stays within +/-40")
+  ok(hi - lo > 40, "100% spreads velocities widely")
+end)
+
+test("re-pitch variation moves velocities around each note's own", function()
+  local s = defaults({ seed = 5, vel_variation = 50 })
+  local notes = {}
+  for i = 0, 31 do
+    notes[#notes + 1] = { idx = i, start_qn = i, end_qn = i + 0.5, pitch = 60, vel = 40, muted = false }
+  end
+  local moved = 0
+  for _, c in ipairs(core.repitch(s, { notes = notes })) do
+    ok(math.abs(c.vel - 40) <= 20)
+    if c.vel ~= 40 then
+      moved = moved + 1
+    end
+  end
+  ok(moved > 16)
 end)
 
 test("repitch gives overlapping and stacked notes distinct pitches", function()

@@ -554,18 +554,11 @@ local function more_seed(y, w)
   return next_y
 end
 
-local function more_toggle(y, w, label, on, id, hint)
-  local toggle_w = 34
-  local _, th = ui.measure(label)
-  ui.text(ui.fit(label, "regular", w - 2 * PAD - toggle_w - ROW_GAP), PAD, y + (MORE_ROW_H - th) / 2, "regular", C.dim)
-  local v = ui.toggle(id, w - PAD - toggle_w, y + (MORE_ROW_H - 18) / 2, on, hint)
-  return v, y + MORE_ROW_H
-end
 
 local function draw_more(y)
   local x = PAD
   local _, th = ui.measure("More")
-  if ui.button("more", x, y, 84, ROW_H, "", { hint = "Grid, quantize, velocity and more" }) then
+  if ui.button("more", x, y, 84, ROW_H, "", { hint = "Seed, quantize, gate and velocity variation" }) then
     more_open = not more_open
   end
   local ax, ay = x + 16, y + ROW_H / 2
@@ -590,12 +583,10 @@ local function draw_more_rows(y, w, mode)
     end
     y = more_slider(y, w, "Quantize", "quantize", 0, 100, { default = 100, hint = "100% locks notes to the MIDI editor's grid. Lower loosens the timing for a human feel." })
     y = more_slider(y, w, "Gate", "gate", 5, 100, { default = settings.DEFAULTS.gate, hint = "How much of each step a note fills" })
-  else
-    s.repitch_velocity, y = more_toggle(y, w, "Re-roll velocities", s.repitch_velocity, "repitch_vel", "Give re-pitched notes new velocities too")
   end
-  if mode ~= "repitch" or s.repitch_velocity then
-    y = more_slider(y, w, "Velocity", "velocity", 1, 127, { format = tostring, default = settings.DEFAULTS.velocity, hint = "How hard notes play. Each note varies a little around this." })
-  end
+  local vel_hint = mode == "repitch" and "How much each note's velocity changes. 0% keeps them as they are."
+    or "How much velocities vary from note to note. 0% plays every note at the same level."
+  y = more_slider(y, w, "Velocity variation", "vel_variation", 0, 100, { default = settings.DEFAULTS.vel_variation, hint = vel_hint })
   return y + 4
 end
 

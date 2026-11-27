@@ -420,17 +420,4 @@ function M.slider(id, x, y, w, h, value, lo, hi, opts)
   return v
 end
 
-function M.toggle(id, x, y, on, hint)
-  local w, h = 34, 18
-  local hovered, _, clicked = press(id, x, y, w, h)
-  if clicked then
-    on = not on
-  end
-  M.rrect(x, y, w, h, h / 2, on and M.C.accent or (hovered and M.C.frame_active or M.C.frame_hi))
-  M.set(on and M.C.on_accent or M.C.text)
-  dot(S(on and x + w - h / 2 or x + h / 2), Y(y + h / 2), S(h / 2 - 3))
-  M.hover_hint(x, y, w, h, hint)
-  return on
-end
-
 return M

@@ -46,7 +46,8 @@ end
 local MASK = 0xffffffff
 local EPS = 1e-9
 local REPEAT_WEIGHT = 0.4
-local VELOCITY_SPREAD = 12
+local BASE_VELOCITY = 96
+local MAX_VELOCITY_SPREAD = 40
 
 local function fmix32(h)
   h = h & MASK
@@ -285,8 +286,9 @@ local function clamp(v, lo, hi)
   return math.max(lo, math.min(hi, v))
 end
 
-local function velocity(rng, s)
-  return clamp(rng:int(s.velocity - VELOCITY_SPREAD, s.velocity + VELOCITY_SPREAD), 1, 127)
+local function velocity(rng, s, base)
+  local spread = clamp(s.vel_variation, 0, 100) / 100 * MAX_VELOCITY_SPREAD
+  return clamp(math.floor(base + (rng:float() * 2 - 1) * spread + 0.5), 1, 127)
 end
 
 local function length_choices(s)
@@ -397,7 +399,7 @@ function M.generate(s, ctx)
       note_end = note_start + (note_end - note_start) * gate
       note_start = math.max(start_qn, note_start + nudge)
       note_end = math.min(note_end + nudge, end_qn)
-      local vel = velocity(rng, s)
+      local vel = velocity(rng, s, BASE_VELOCITY)
       if note_start < end_qn - EPS and note_start > last_start + EPS and note_end - note_start >= min_len then
         local prev = notes[#notes]
         if prev and prev.end_qn > note_start then
@@ -478,11 +480,7 @@ function M.repitch(s, ctx)
     if rng:chance(clamp(s.thin, 0, 100) / 100) then
       muted = true
     end
-    local vel = note.vel
-    local rolled = velocity(rng, s)
-    if s.repitch_velocity then
-      vel = rolled
-    end
+    local vel = velocity(rng, s, note.vel)
 
     assigned[#assigned + 1] = { start_qn = note.start_qn, end_qn = note.end_qn, pitch = pitch }
     changes[#changes + 1] = { idx = note.idx, pitch = pitch, vel = vel, muted = muted }
