@@ -41,9 +41,13 @@ local function fake_gfx()
     count("drawstr")
     extend(g.x + #str * 7 * g.ext_retina)
   end
-  g.init = function()
+  g.init = function(name, w, h)
     g.ext_retina = 2
     count("init")
+    if name == "" then
+      g.resized = { w = w, h = h }
+      g.w, g.h = w * g.ext_retina, h * g.ext_retina
+    end
   end
   g.setfont = function()
     count("setfont")
@@ -192,6 +196,25 @@ test("every setting is a knob in a 3x3 grid at any width, and the seed sits abov
   end
 end)
 
+test("a floating panel dragged too narrow snaps back to the minimum width", function()
+  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+  step()
+  g.w = 300 * 2
+  step()
+  ok(g.resized, "resized")
+  eq(g.resized.w, 360)
+  eq(g.resized.h, g.h / 2, "height kept")
+end)
+
+test("a docked panel is left at whatever width the docker gives it", function()
+  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+  step()
+  g.dock_state = 1
+  g.w = 260 * 2
+  step()
+  eq(g.resized, nil)
+end)
+
 test("nothing is drawn past the right edge at any width", function()
   for _, mode in ipairs({ "generate", "repitch" }) do
     local opts = mode == "generate" and { ts = { 0, 8 }, track = "track" } or { section = 32060 }
@@ -201,6 +224,7 @@ test("nothing is drawn past the right edge at any width", function()
       fake.open_editor(take)
       step(16)
     end
+    g.dock_state = 1
     step()
     for logical_w = 700, 240, -20 do
       g.w = logical_w * 2

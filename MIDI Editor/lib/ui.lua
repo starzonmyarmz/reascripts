@@ -265,7 +265,7 @@ function M.button(id, x, y, w, h, label, opts)
   local tw, th = M.measure(label, font)
   local color = opts.disabled and M.C.faint or opts.color or M.C.text
   if opts.icon == "dice" then
-    local size, gap = 20, 10
+    local size, gap = 16, 9
     local ix = x + (w - size - gap - tw) / 2
     M.dice(ix, y + (h - size) / 2, size, color, bg)
     M.text(label, ix + size + gap, y + (h - th) / 2, font, color)
