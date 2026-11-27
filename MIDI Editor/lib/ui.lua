@@ -110,15 +110,6 @@ local function Y(y)
   return S(y - M.scroll)
 end
 
-function M.columns(options, avail, min_cell)
-  for _, cols in ipairs(options) do
-    if avail / cols >= min_cell then
-      return cols
-    end
-  end
-  return options[#options]
-end
-
 function M.hit(x, y, w, h)
   local m = M.mouse
   return m.x >= x and m.x < x + w and m.y >= y and m.y < y + h

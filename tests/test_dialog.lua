@@ -175,23 +175,21 @@ test("selecting another item keeps what was made on the first", function()
   ok(#item_b.take.notes > 0, "the second item is now previewed")
 end)
 
-test("knobs go six across when wide and three across otherwise", function()
-  run_dialog({})
+test("every setting is a knob in a 3x3 grid at any width, and the seed sits above Re-roll", function()
+  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
   local ui = require("ui")
-  eq(ui.columns({ 6, 3 }, 540, 84), 6)
-  eq(ui.columns({ 6, 3 }, 500, 84), 3)
-  eq(ui.columns({ 6, 3 }, 200, 84), 3, "never fewer than three; knobs shrink instead")
-end)
-
-test("every setting is a knob, and the seed sits above Re-Roll", function()
-  local step = run_dialog({ ts = { 0, 8 }, track = "track" })
-  step(2)
-  local ui = require("ui")
-  for _, id in ipairs({ "length", "rests", "gate", "leap", "pull", "motif", "mutate", "quantize", "velocity" }) do
-    ok(ui.rects[id], id .. " knob drawn")
+  local ids = { "length", "rests", "gate", "leap", "pull", "motif", "mutate", "quantize", "velocity" }
+  for _, logical_w in ipairs({ 900, 460, 260 }) do
+    g.w = logical_w * 2
+    step(2)
+    for i, id in ipairs(ids) do
+      local r, first = ui.rects[id], ui.rects[ids[(i - 1) // 3 * 3 + 1]]
+      ok(r, id .. " knob drawn")
+      eq(r.y, first.y, id .. " shares a row with its group at width " .. logical_w)
+    end
+    ok(ui.rects.leap.y > ui.rects.length.y and ui.rects.mutate.y > ui.rects.leap.y, "three rows")
+    ok(ui.rects.seed.y < ui.rects.reroll.y)
   end
-  ok(ui.rects.seed.y < ui.rects.reroll.y)
-  ok(not ui.rects.more, "no More section")
 end)
 
 test("nothing is drawn past the right edge at any width", function()

@@ -48,13 +48,12 @@ local ROW_H = 28
 local ROW_GAP = 10
 local SECTION_GAP = 22
 local REROLL_H = 44
-local WIN_W, WIN_H = 580, 640
+local WIN_W, WIN_H = 460, 760
 local CONTEXT_CHECK_FRAMES = 15
 local KEY_ESC, KEY_R, KEY_R_UPPER = 27, 114, 82
 local CLOSE_SIZE = 26
-local KNOB_COLUMNS = { 6, 3 }
-local KNOB_MIN_CELL = 84
-local KNOB_MIN_R, KNOB_MAX_R = 12, 22
+local KNOB_COLUMNS = 3
+local KNOB_MIN_R, KNOB_MAX_R = 12, 24
 local STATUS_MIN_W = 70
 local SMALL_LINE_H = 19
 local UNDO_KEYS = ui.IS_MAC and "Cmd+Z" or "Ctrl+Z"
@@ -473,7 +472,7 @@ end
 local function draw_knobs(y, w, mode)
   local knobs = knobs_for(mode)
   local avail = w - 2 * PAD
-  local cols = ui.columns(KNOB_COLUMNS, avail, KNOB_MIN_CELL)
+  local cols = KNOB_COLUMNS
   local cell = avail / cols
   local radius = clamp(math.floor(cell / 2) - 16, KNOB_MIN_R, KNOB_MAX_R)
   local row_h = ui.knob_height(radius)
@@ -483,9 +482,7 @@ local function draw_knobs(y, w, mode)
     k.state = knob_state[k.id]
     k.radius = radius
     local col, row = (i - 1) % cols, (i - 1) // cols
-    local in_row = math.min(cols, #knobs - row * cols)
-    local offset = (cols - in_row) * cell / 2
-    k.set((ui.knob(k.id, PAD + offset + col * cell, y + row * (row_h + ROW_GAP), cell, k)))
+    k.set((ui.knob(k.id, PAD + col * cell, y + row * (row_h + ROW_GAP), cell, k)))
   end
   return y + rows * row_h + (rows - 1) * ROW_GAP + SECTION_GAP
 end
