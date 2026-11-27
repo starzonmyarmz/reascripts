@@ -59,12 +59,15 @@ local MODES = {
   { "repitch", "Re-pitch" },
 }
 
-local PAD = 16
-local ROW_H = 26
-local MORE_ROW_H = 30
+local PAD = 22
+local ROW_H = 28
+local ROW_GAP = 10
+local SECTION_GAP = 22
+local REROLL_H = 44
+local MORE_ROW_H = 36
 local MORE_LABEL_W = 170
 local MORE_VALUE_W = 56
-local WIN_W, WIN_H = 440, 330
+local WIN_W, WIN_H = 460, 400
 local CONTEXT_CHECK_FRAMES = 15
 local KEY_ESC, KEY_ENTER, KEY_R, KEY_R_UPPER = 27, 13, 114, 82
 
@@ -270,7 +273,7 @@ local function presets_menu(x, y)
 end
 
 local function draw_header(w)
-  local y = 12
+  local y = 18
   ui.text("ReaRMG", PAD, y + 4, "title", C.accent)
   local title_w = ui.measure("ReaRMG", "title")
   local presets_w = 150
@@ -280,7 +283,7 @@ local function draw_header(w)
   if ui.dropdown("presets", presets_x, y, presets_w, ROW_H, selected_preset or "Presets", "Presets, saving your own, and random settings") then
     presets_menu(presets_x, y + ROW_H)
   end
-  y = y + ROW_H + 8
+  y = y + ROW_H + SECTION_GAP - 4
 
   local messages = {}
   if err then
@@ -338,7 +341,7 @@ local function draw_key(y, w)
   if inline then
     x = x + scale_w + 16
   else
-    x, y = PAD, y + ROW_H + 8
+    x, y = PAD, y + ROW_H + ROW_GAP
   end
 
   local _, th = ui.measure("RANGE", "label")
@@ -367,7 +370,7 @@ local function draw_key(y, w)
   if s.high_octave < s.low_octave then
     s.high_octave = s.low_octave
   end
-  return y + ROW_H + 10
+  return y + ROW_H + SECTION_GAP
 end
 
 local function lengths_index(id)
@@ -500,11 +503,11 @@ local function draw_knobs(y, w, mode)
     k.set(v)
     h = kh
   end
-  return y + h + 10
+  return y + h + SECTION_GAP
 end
 
 local function draw_actions(y, w)
-  if ui.button("reroll", PAD, y, 150, 40, "RE-ROLL", {
+  if ui.button("reroll", PAD, y, 160, REROLL_H, "RE-ROLL", {
     font = "bold",
     bg = C.accent,
     bg_hover = C.accent_hi,
@@ -516,60 +519,69 @@ local function draw_actions(y, w)
     new_seed()
   end
 
-  local x = PAD + 166
+  local x = PAD + 160 + 20
   local _, th = ui.measure("SEED", "label")
-  ui.text("SEED", x, y + (40 - th) / 2, "label", C.dim)
-  x = x + ui.measure("SEED", "label") + 8
-  if ui.button("seed", x, y + 7, 96, ROW_H, tostring(s.seed), { hint = "Click to type a seed and get a result back" }) then
+  ui.text("SEED", x, y + (REROLL_H - th) / 2, "label", C.dim)
+  x = x + ui.measure("SEED", "label") + 10
+  local seed_w = math.min(110, w - PAD - x)
+  if ui.button("seed", x, y + (REROLL_H - ROW_H) / 2, seed_w, ROW_H, tostring(s.seed), { hint = "Click to type a seed and get a result back" }) then
     local value = ask("ReaRMG", "Seed", tostring(s.seed))
     local n = value and math.tointeger(tonumber(value))
     if n then
       s.seed = math.max(1, math.min(0x7fffffff, n))
     end
   end
-  return y + 40 + 14
+  return y + REROLL_H + SECTION_GAP
+end
+
+local function more_label(y, label)
+  local _, th = ui.measure(label)
+  ui.text(label, PAD, y + (MORE_ROW_H - th) / 2, "regular", C.dim)
 end
 
 local function more_slider(y, w, label, key, lo, hi, opts)
-  ui.text(label, PAD, y + 7, "regular", C.dim)
+  more_label(y, label)
   local sx = PAD + MORE_LABEL_W
   local sw = w - sx - PAD - MORE_VALUE_W
-  s[key] = ui.slider("more_" .. key, sx, y + 3, sw, MORE_ROW_H - 6, s[key], lo, hi, opts)
+  s[key] = ui.slider("more_" .. key, sx, y + 4, sw, MORE_ROW_H - 8, s[key], lo, hi, opts)
   local fmt = opts.format or percent
-  ui.text(fmt(s[key]), sx + sw, y + 7, "regular", C.text, "right", MORE_VALUE_W)
+  local text = fmt(s[key])
+  local _, th = ui.measure(text)
+  ui.text(text, sx + sw, y + (MORE_ROW_H - th) / 2, "regular", C.text, "right", MORE_VALUE_W)
   return y + MORE_ROW_H
 end
 
 local function more_menu(y, w, id, label, list, value, hint)
-  ui.text(label, PAD, y + 7, "regular", C.dim)
+  more_label(y, label)
   local x = PAD + MORE_LABEL_W
   local dw = math.min(180, w - x - PAD)
-  if ui.dropdown(id, x, y + 2, dw, ROW_H, label_for(list, value), hint) then
-    value = list_menu(list, value, x, y + 2 + ROW_H)
+  local dy = y + (MORE_ROW_H - ROW_H) / 2
+  if ui.dropdown(id, x, dy, dw, ROW_H, label_for(list, value), hint) then
+    value = list_menu(list, value, x, dy + ROW_H)
   end
   return value, y + MORE_ROW_H
 end
 
 local function more_toggle(y, label, on, id, hint)
-  ui.text(label, PAD, y + 7, "regular", C.dim)
-  local v = ui.toggle(id, PAD + MORE_LABEL_W, y + 6, on, hint)
+  more_label(y, label)
+  local v = ui.toggle(id, PAD + MORE_LABEL_W, y + (MORE_ROW_H - 18) / 2, on, hint)
   return v, y + MORE_ROW_H
 end
 
 local function draw_more(y)
   local x = PAD
   local _, th = ui.measure("More")
-  if ui.button("more", x, y, 74, ROW_H, "", { hint = "Grid, quantize, velocity and more" }) then
+  if ui.button("more", x, y, 84, ROW_H, "", { hint = "Grid, quantize, velocity and more" }) then
     more_open = not more_open
   end
-  local ax, ay = x + 14, y + ROW_H / 2
+  local ax, ay = x + 16, y + ROW_H / 2
   if more_open then
     ui.triangle(ax - 4, ay - 2, ax + 4, ay - 2, ax, ay + 3, C.dim)
   else
     ui.triangle(ax - 2, ay - 4, ax - 2, ay + 4, ax + 3, ay, C.dim)
   end
-  ui.text("More", x + 26, y + (ROW_H - th) / 2, "regular", C.text)
-  return y + ROW_H + 8
+  ui.text("More", x + 30, y + (ROW_H - th) / 2, "regular", C.text)
+  return y + ROW_H + (more_open and SECTION_GAP - 6 or ROW_GAP)
 end
 
 local function draw_more_rows(y, w, mode)
@@ -632,10 +644,10 @@ local function panel_menu()
 end
 
 local function draw_footer(y, w)
-  local button_w = 88
-  local x = w - PAD - button_w * 2 - 8
+  local button_w = 92
+  local x = w - PAD - button_w * 2 - ROW_GAP
   local cancel = ui.button("cancel", x, y, button_w, ROW_H, "Cancel", { hint = "Put everything back (Esc)" })
-  local apply = ui.button("apply", x + button_w + 8, y, button_w, ROW_H, "Apply", {
+  local apply = ui.button("apply", x + button_w + ROW_GAP, y, button_w, ROW_H, "Apply", {
     font = "bold",
     disabled = resolved == nil,
     bg = C.frame_active,
@@ -680,8 +692,8 @@ local function frame()
   y = draw_more_rows(y, w, mode)
 
   local idle_hint = gfx.dock(-1) & 1 == 1 and "Right-click the panel to undock it" or "Right-click the panel to dock it"
-  ui.text(ui.fit(ui.hint or idle_hint, "small", w - 2 * PAD), PAD, y + 2, "small", C.faint)
-  local content_h = y + 24
+  ui.text(ui.fit(ui.hint or idle_hint, "small", w - 2 * PAD), PAD, y + 6, "small", C.faint)
+  local content_h = y + 6 + 18 + PAD
 
   local max_scroll = math.max(0, content_h - ui.height())
   if ui.mouse.wheel ~= 0 and not ui.mouse.wheel_used then

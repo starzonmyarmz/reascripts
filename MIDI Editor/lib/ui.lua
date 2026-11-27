@@ -236,7 +236,7 @@ function M.dropdown(id, x, y, w, h, label, hint)
   local hovered, active, clicked = press(id, x, y, w, h)
   M.rrect(x, y, w, h, 5, (hovered or active) and M.C.frame_hi or M.C.frame)
   local _, th = M.measure(label)
-  M.text(M.fit(label, "regular", w - 30), x + 9, y + (h - th) / 2, "regular", M.C.text)
+  M.text(M.fit(label, "regular", w - 32), x + 11, y + (h - th) / 2, "regular", M.C.text)
   M.set(M.C.dim)
   local ax, ay = S(x + w - 15), Y(y + h / 2 - 2)
   gfx.triangle(ax - S(4), ay, ax + S(4), ay, ax, ay + S(5))
@@ -274,7 +274,7 @@ function M.knob(id, x, y, w, k)
   local r = 22
   local dial_h = (r + 14) * 2
   local _, line_h = M.measure("Ag", "label")
-  local h = dial_h + line_h * 2 + 8
+  local h = dial_h + line_h * 2 + 12
   local hovered, active, _, double = press(id, x, y, w, h)
   local m = M.mouse
   local v = k.value
@@ -331,8 +331,8 @@ function M.knob(id, x, y, w, k)
   local co, si = math.cos(a), math.sin(a)
   thick_line(cx + co * R * 0.22, cy + si * R * 0.22, cx + co * R * 0.66, cy + si * R * 0.66, S(2.5))
 
-  M.text(k.label, x, y + dial_h, "label", M.C.dim, "center", w)
-  M.text(k.format(v), x, y + dial_h + line_h + 3, "small", M.C.text, "center", w)
+  M.text(k.label, x, y + dial_h + 2, "label", M.C.dim, "center", w)
+  M.text(k.format(v), x, y + dial_h + line_h + 6, "small", M.C.text, "center", w)
   return v, h
 end
 
