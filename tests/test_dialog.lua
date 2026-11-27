@@ -175,17 +175,26 @@ test("selecting another item keeps what was made on the first", function()
   ok(#item_b.take.notes > 0, "the second item is now previewed")
 end)
 
-test("knobs break into balanced rows when the panel is narrow", function()
+test("knobs go six across when wide and three across otherwise", function()
   run_dialog({})
   local ui = require("ui")
-  eq(ui.columns(4, 400, 92), 4, "wide: one row of four")
-  eq(ui.columns(4, 300, 92), 2, "three fit, but 2x2 beats 3+1")
-  eq(ui.columns(4, 150, 92), 1)
-  eq(ui.columns(3, 250, 92), 2, "re-pitch's three knobs go 2+1")
-  eq(ui.columns(3, 400, 92), 3)
+  eq(ui.columns({ 6, 3 }, 540, 84), 6)
+  eq(ui.columns({ 6, 3 }, 500, 84), 3)
+  eq(ui.columns({ 6, 3 }, 200, 84), 3, "never fewer than three; knobs shrink instead")
 end)
 
-test("nothing is drawn past the right edge at any width, with More open", function()
+test("every setting is a knob, and the seed sits above Re-Roll", function()
+  local step = run_dialog({ ts = { 0, 8 }, track = "track" })
+  step(2)
+  local ui = require("ui")
+  for _, id in ipairs({ "length", "rests", "gate", "leap", "pull", "motif", "mutate", "quantize", "velocity" }) do
+    ok(ui.rects[id], id .. " knob drawn")
+  end
+  ok(ui.rects.seed.y < ui.rects.reroll.y)
+  ok(not ui.rects.more, "no More section")
+end)
+
+test("nothing is drawn past the right edge at any width", function()
   for _, mode in ipairs({ "generate", "repitch" }) do
     local opts = mode == "generate" and { ts = { 0, 8 }, track = "track" } or { section = 32060 }
     local step, g = run_dialog(opts)
@@ -195,12 +204,7 @@ test("nothing is drawn past the right edge at any width, with More open", functi
       step(16)
     end
     step()
-    local ui = require("ui")
-    local more = ui.rects.more
-    click(g, more.x + 5, more.y + 5, step)
-    step()
-    ok(ui.rects.seed, mode .. ": More opened")
-    for logical_w = 640, 240, -20 do
+    for logical_w = 700, 240, -20 do
       g.w = logical_w * 2
       step()
       g.max_right = 0

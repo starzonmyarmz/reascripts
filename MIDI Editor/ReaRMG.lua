@@ -48,19 +48,15 @@ local ROW_H = 28
 local ROW_GAP = 10
 local SECTION_GAP = 22
 local REROLL_H = 44
-local MORE_ROW_H = 36
-local MORE_LABEL_W = 190
-local MORE_VALUE_W = 56
-local SEED_MAX_W = 220
-local WIN_W, WIN_H = 460, 470
+local WIN_W, WIN_H = 580, 640
 local CONTEXT_CHECK_FRAMES = 15
 local KEY_ESC, KEY_R, KEY_R_UPPER = 27, 114, 82
 local CLOSE_SIZE = 26
-local KNOB_MIN_CELL = 92
+local KNOB_COLUMNS = { 6, 3 }
+local KNOB_MIN_CELL = 84
+local KNOB_MIN_R, KNOB_MAX_R = 12, 22
 local STATUS_MIN_W = 70
 local SMALL_LINE_H = 18
-local STACK_GAP = 14
-local MORE_STACK_BELOW = 330
 local UNDO_KEYS = ui.IS_MAC and "Cmd+Z" or "Ctrl+Z"
 
 local s = settings.load_last() or settings.sanitize(settings.DEFAULTS)
@@ -74,7 +70,6 @@ local context_sig
 local frame_count = 0
 local finished = false
 local selected_preset
-local more_open = false
 local close_requested = false
 local knob_state = {}
 
@@ -288,24 +283,27 @@ local function field_label(text, x, y)
   ui.text(text, x, y + (ROW_H - th) / 2, "label", C.dim)
 end
 
-local function draw_fields(y, w)
+local function field_column(w)
   local label_w = 0
-  for _, label in ipairs({ "PRESET", "KEY", "RANGE" }) do
+  for _, label in ipairs({ "Preset", "Key", "Range", "Seed" }) do
     label_w = math.max(label_w, ui.measure(label, "label"))
   end
-  label_w = label_w + LABEL_GAP + 4
-  local field_x = PAD + label_w
-  local field_w = math.min(FIELD_MAX_W, w - PAD - field_x)
+  local field_x = PAD + label_w + LABEL_GAP + 4
+  return field_x, math.min(FIELD_MAX_W, w - PAD - field_x)
+end
+
+local function draw_fields(y, w)
+  local field_x, field_w = field_column(w)
   local scale_w = math.max(0, field_w - ROOT_W - GAP)
   local octave_w = math.max(OCTAVE_W, (field_w - TO_W) / 2)
 
-  field_label("PRESET", PAD, y)
+  field_label("Preset", PAD, y)
   if ui.dropdown("presets", field_x, y, field_w, ROW_H, selected_preset or "Choose a starting point", "Presets, saving your own, and random settings") then
     presets_menu(field_x, y + ROW_H)
   end
   y = y + ROW_H + ROW_GAP
 
-  field_label("KEY", PAD, y)
+  field_label("Key", PAD, y)
   local x = field_x
   local key_hint = (not key_picked and rio.editor_key()) and "Key: following the MIDI editor's key snap. Pick one to override it."
     or "Key: root note and scale"
@@ -335,7 +333,7 @@ local function draw_fields(y, w)
   end
   y = y + ROW_H + ROW_GAP
 
-  field_label("RANGE", PAD, y)
+  field_label("Range", PAD, y)
   x = field_x
   local octaves = {}
   for o = -1, 9 do
@@ -386,10 +384,26 @@ local function percent(v)
   return v .. "%"
 end
 
+local function percent_knob(id, label, key, lo, hi, hint)
+  return {
+    id = id,
+    label = label,
+    value = s[key],
+    lo = lo,
+    hi = hi,
+    default = settings.DEFAULTS[key],
+    hint = hint,
+    format = percent,
+    set = function(v)
+      s[key] = v
+    end,
+  }
+end
+
 local function knobs_for(mode)
   local leap = {
     id = "leap",
-    label = "LEAP",
+    label = "Leap",
     value = s.max_leap,
     lo = 1,
     hi = 8,
@@ -402,71 +416,41 @@ local function knobs_for(mode)
       s.max_leap = v
     end,
   }
+  local pull = percent_knob("pull", "Pull", "tonal_pull", 0, 100, "Pull: how much more often the root and fifth come up")
   if mode == "repitch" then
     return {
-      {
-        id = "thin",
-        label = "THIN",
-        value = s.thin,
-        lo = 0,
-        hi = 100,
-        default = 0,
-        hint = "Thin: mutes this share of the notes",
-        format = percent,
-        set = function(v)
-          s.thin = v
-        end,
-      },
+      percent_knob("thin", "Thin", "thin", 0, 100, "Thin: mutes this share of the notes"),
       leap,
-      {
-        id = "pull",
-        label = "PULL",
-        value = s.tonal_pull,
-        lo = 0,
-        hi = 100,
-        default = settings.DEFAULTS.tonal_pull,
-        hint = "Pull: how much more often the root and fifth come up",
-        format = percent,
-        set = function(v)
-          s.tonal_pull = v
-        end,
-      },
+      pull,
+      percent_knob("velocity", "Velocity", "vel_variation", 0, 100, "Velocity: how much each note's velocity changes. 0% keeps them as they are."),
     }
   end
+  local mutate = percent_knob("mutate", "Mutate", "mutate", 0, 100, "Mutate: how much each repeat of the motif changes. Turn Motif on to use it.")
+  mutate.dim = s.motif_len == 0
   return {
     {
       id = "length",
-      label = "LENGTH",
+      label = "Length",
       value = lengths_index(s.lengths),
       lo = 1,
       hi = #core.LENGTHS,
       steps = true,
       default = lengths_index(settings.DEFAULTS.lengths),
-      hint = "Length: Short, Mixed, Long or Very long notes",
+      hint = "Length: Short (1/16 to 1/8), Medium (1/8 to 1/4), Long (1/4 to whole) or Mixed (1/16 to 1/2) notes",
       format = function(v)
-        return core.LENGTHS[v].name:match("^(.-) %(") or core.LENGTHS[v].name
+        return core.LENGTHS[v].name
       end,
       set = function(v)
         s.lengths = core.LENGTHS[v].id
       end,
     },
-    {
-      id = "rests",
-      label = "RESTS",
-      value = s.rest,
-      lo = 0,
-      hi = 95,
-      default = settings.DEFAULTS.rest,
-      hint = "Rests: the share of steps left silent",
-      format = percent,
-      set = function(v)
-        s.rest = v
-      end,
-    },
+    percent_knob("rests", "Rests", "rest", 0, 95, "Rests: the share of steps left silent"),
+    percent_knob("gate", "Gate", "gate", 5, 100, "Gate: how much of each step a note fills"),
     leap,
+    pull,
     {
       id = "motif",
-      label = "MOTIF",
+      label = "Motif",
       value = motif_index(s.motif_len),
       lo = 1,
       hi = #MOTIFS,
@@ -480,29 +464,48 @@ local function knobs_for(mode)
         s.motif_len = MOTIFS[v][1]
       end,
     },
+    mutate,
+    percent_knob("quantize", "Quantize", "quantize", 0, 100, "Quantize: 100% locks notes to the MIDI editor's grid. Lower loosens the timing for a human feel."),
+    percent_knob("velocity", "Velocity", "vel_variation", 0, 100, "Velocity: how much velocities vary from note to note. 0% plays every note at the same level."),
   }
 end
 
 local function draw_knobs(y, w, mode)
   local knobs = knobs_for(mode)
   local avail = w - 2 * PAD
-  local cols = ui.columns(#knobs, avail, KNOB_MIN_CELL)
+  local cols = ui.columns(KNOB_COLUMNS, avail, KNOB_MIN_CELL)
   local cell = avail / cols
-  local row_h = 0
+  local radius = clamp(math.floor(cell / 2) - 16, KNOB_MIN_R, KNOB_MAX_R)
+  local row_h = ui.knob_height(radius)
+  local rows = math.ceil(#knobs / cols)
   for i, k in ipairs(knobs) do
     knob_state[k.id] = knob_state[k.id] or {}
     k.state = knob_state[k.id]
+    k.radius = radius
     local col, row = (i - 1) % cols, (i - 1) // cols
-    local v, kh = ui.knob(k.id, PAD + col * cell, y + row * (row_h + ROW_GAP), cell, k)
-    k.set(v)
-    row_h = kh
+    local in_row = math.min(cols, #knobs - row * cols)
+    local offset = (cols - in_row) * cell / 2
+    k.set((ui.knob(k.id, PAD + offset + col * cell, y + row * (row_h + ROW_GAP), cell, k)))
   end
-  local rows = math.ceil(#knobs / cols)
   return y + rows * row_h + (rows - 1) * ROW_GAP + SECTION_GAP
 end
 
+local function draw_seed(y, w)
+  local field_x, field_w = field_column(w)
+  field_label("Seed", PAD, y)
+  if ui.button("seed", field_x, y, field_w, ROW_H, tostring(s.seed), { align = "left", hint = "The seed behind these notes. Click to type one and get a result back." }) then
+    local value = ask("ReaRMG", "Seed", tostring(s.seed))
+    local n = value and math.tointeger(tonumber(value))
+    if n then
+      s.seed = math.max(1, math.min(0x7fffffff, n))
+    end
+  end
+  return y + ROW_H + ROW_GAP + 4
+end
+
 local function draw_actions(y, w)
-  if ui.button("reroll", PAD, y, w - 2 * PAD, REROLL_H, "RE-ROLL", {
+  if ui.button("reroll", PAD, y, w - 2 * PAD, REROLL_H, "Re-Roll", {
+    icon = "dice",
     font = "bold",
     bg = C.accent,
     bg_hover = C.accent_hi,
@@ -515,79 +518,6 @@ local function draw_actions(y, w)
   end
 
   return y + REROLL_H + SECTION_GAP
-end
-
-local function more_layout(y, w, label)
-  local avail = w - 2 * PAD
-  local _, th = ui.measure(label)
-  if w < MORE_STACK_BELOW then
-    ui.text(ui.fit(label, "regular", avail), PAD, y, "regular", C.dim)
-    local cy = y + th + 4
-    return PAD, cy, avail, cy + MORE_ROW_H + STACK_GAP
-  end
-  local label_w = clamp(avail * 0.42, 120, MORE_LABEL_W)
-  ui.text(ui.fit(label, "regular", label_w - 8), PAD, y + (MORE_ROW_H - th) / 2, "regular", C.dim)
-  return PAD + label_w, y, avail - label_w, y + MORE_ROW_H
-end
-
-local function more_slider(y, w, label, key, lo, hi, opts)
-  local fmt = opts.format or percent
-  local cx, cy, cw, next_y = more_layout(y, w, label)
-  local sw = cw - MORE_VALUE_W
-  s[key] = ui.slider("more_" .. key, cx, cy + 4, sw, MORE_ROW_H - 8, s[key], lo, hi, opts)
-  local text = fmt(s[key])
-  local _, th = ui.measure(text)
-  ui.text(text, cx + sw, cy + (MORE_ROW_H - th) / 2, "regular", C.text, "right", MORE_VALUE_W)
-  return next_y
-end
-
-local function more_seed(y, w)
-  local cx, cy, cw, next_y = more_layout(y, w, "Seed")
-  local dy = cy + (MORE_ROW_H - ROW_H) / 2
-  if ui.button("seed", cx, dy, math.min(SEED_MAX_W, cw), ROW_H, tostring(s.seed), { align = "left", hint = "The seed behind these notes. Click to type one and get a result back." }) then
-    local value = ask("ReaRMG", "Seed", tostring(s.seed))
-    local n = value and math.tointeger(tonumber(value))
-    if n then
-      s.seed = math.max(1, math.min(0x7fffffff, n))
-    end
-  end
-  return next_y
-end
-
-
-local function draw_more(y)
-  local x = PAD
-  local _, th = ui.measure("More")
-  if ui.button("more", x, y, 84, ROW_H, "", { hint = "Seed, quantize, gate and velocity variation" }) then
-    more_open = not more_open
-  end
-  local ax, ay = x + 16, y + ROW_H / 2
-  if more_open then
-    ui.triangle(ax - 4, ay - 2, ax + 4, ay - 2, ax, ay + 3, C.dim)
-  else
-    ui.triangle(ax - 2, ay - 4, ax - 2, ay + 4, ax + 3, ay, C.dim)
-  end
-  ui.text("More", x + 30, y + (ROW_H - th) / 2, "regular", C.text)
-  return y + ROW_H + (more_open and SECTION_GAP - 6 or ROW_GAP)
-end
-
-local function draw_more_rows(y, w, mode)
-  if not more_open then
-    return y
-  end
-  y = more_seed(y, w)
-  if mode ~= "repitch" then
-    y = more_slider(y, w, "Stick to root and fifth", "tonal_pull", 0, 100, { default = settings.DEFAULTS.tonal_pull, hint = "How much more often the root and fifth come up" })
-    if s.motif_len > 0 then
-      y = more_slider(y, w, "Mutate motif", "mutate", 0, 100, { default = settings.DEFAULTS.mutate, hint = "How much each repeat of the motif changes" })
-    end
-    y = more_slider(y, w, "Quantize", "quantize", 0, 100, { default = 100, hint = "100% locks notes to the MIDI editor's grid. Lower loosens the timing for a human feel." })
-    y = more_slider(y, w, "Gate", "gate", 5, 100, { default = settings.DEFAULTS.gate, hint = "How much of each step a note fills" })
-  end
-  local vel_hint = mode == "repitch" and "How much each note's velocity changes. 0% keeps them as they are."
-    or "How much velocities vary from note to note. 0% plays every note at the same level."
-  y = more_slider(y, w, "Velocity variation", "vel_variation", 0, 100, { default = settings.DEFAULTS.vel_variation, hint = vel_hint })
-  return y + 4
 end
 
 local function panel_menu()
@@ -633,9 +563,8 @@ local function frame()
   local y = draw_header(w)
   y = draw_fields(y, w)
   y = draw_knobs(y, w, mode)
+  y = draw_seed(y, w)
   y = draw_actions(y, w)
-  y = draw_more(y)
-  y = draw_more_rows(y, w, mode)
 
   local idle_hint = gfx.dock(-1) & 1 == 1 and "Right-click the panel to undock it" or "Right-click the panel to dock it"
   y = y + ROW_GAP

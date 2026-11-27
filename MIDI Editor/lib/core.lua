@@ -28,10 +28,10 @@ end
 M.FREE_LENGTHS = { 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4 }
 
 M.LENGTHS = {
-  { id = "short", name = "Short (1/16 to 1/8)", min = 0.25, max = 0.5 },
-  { id = "mixed", name = "Mixed (1/16 to 1/4)", min = 0.25, max = 1 },
-  { id = "long", name = "Long (1/4 to 1/2)", min = 1, max = 2 },
-  { id = "very_long", name = "Very long (1/2 to whole)", min = 2, max = 4 },
+  { id = "short", name = "Short", min = 0.25, max = 0.5 },
+  { id = "medium", name = "Medium", min = 0.5, max = 1 },
+  { id = "long", name = "Long", min = 1, max = 4 },
+  { id = "mixed", name = "Mixed", min = 0.25, max = 2 },
 }
 
 local LENGTH_BY_ID = {}
@@ -513,7 +513,7 @@ function M.surprise(rng, s)
   out.max_leap = rng:int(1, 4)
   out.tonal_pull = rng:pick({ 0, 20, 40, 60, 80 })
   out.rest = rng:pick({ 0, 10, 20, 30 })
-  out.lengths = rng:pick({ "short", "mixed", "mixed", "long", "very_long" })
+  out.lengths = rng:pick({ "short", "medium", "mixed", "mixed", "long" })
   out.quantize = rng:pick({ 100, 100, 100, 75, 50 })
   out.gate = rng:pick({ 50, 75, 90, 100 })
   out.motif_len = rng:pick({ 0, 0, 4, 8 })

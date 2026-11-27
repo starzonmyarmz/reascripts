@@ -109,13 +109,13 @@ local function Y(y)
   return S(y - M.scroll)
 end
 
-function M.columns(n, avail, min_cell)
-  local fit = math.max(1, math.min(n, math.floor(avail / min_cell)))
-  if fit >= n then
-    return n
+function M.columns(options, avail, min_cell)
+  for _, cols in ipairs(options) do
+    if avail / cols >= min_cell then
+      return cols
+    end
   end
-  local rows = math.ceil(n / fit)
-  return math.ceil(n / rows)
+  return options[#options]
 end
 
 function M.hit(x, y, w, h)
@@ -263,15 +263,29 @@ function M.button(id, x, y, w, h, label, opts)
   end
   M.rrect(x, y, w, h, opts.radius or 5, bg)
   local font = opts.font or "regular"
-  local _, th = M.measure(label, font)
+  local tw, th = M.measure(label, font)
   local color = opts.disabled and M.C.faint or opts.color or M.C.text
-  if opts.align == "left" then
+  if opts.icon == "dice" then
+    local size, gap = 18, 10
+    local ix = x + (w - size - gap - tw) / 2
+    M.dice(ix, y + (h - size) / 2, size, color, bg)
+    M.text(label, ix + size + gap, y + (h - th) / 2, font, color)
+  elseif opts.align == "left" then
     M.text(M.fit(label, font, w - 22), x + 11, y + (h - th) / 2, font, color)
   else
     M.text(label, x, y + (h - th) / 2, font, color, "center", w)
   end
   M.hover_hint(x, y, w, h, opts.hint)
   return clicked
+end
+
+function M.dice(x, y, size, color, pip_color)
+  M.rrect(x, y, size, size, size * 0.22, color)
+  M.set(pip_color)
+  local pip = S(size * 0.09)
+  for _, p in ipairs({ { 0.27, 0.27 }, { 0.73, 0.27 }, { 0.5, 0.5 }, { 0.27, 0.73 }, { 0.73, 0.73 } }) do
+    dot(S(x + size * p[1]), Y(y + size * p[2]), pip)
+  end
 end
 
 function M.close_button(id, x, y, size, hint)
@@ -325,8 +339,13 @@ function M.menu(items, x, y)
   end
 end
 
+function M.knob_height(r)
+  local _, line_h = M.measure("Ag", "label")
+  return (r + 14) * 2 + line_h * 2 + 12
+end
+
 function M.knob(id, x, y, w, k)
-  local r = 22
+  local r = k.radius or 22
   local dial_h = (r + 14) * 2
   local _, line_h = M.measure("Ag", "label")
   local h = dial_h + line_h * 2 + 12
@@ -357,14 +376,15 @@ function M.knob(id, x, y, w, k)
   local a = KNOB_SWEEP_START + t * KNOB_SWEEP
   local ring = R + S(7)
   local hot = hovered or active
+  local accent = k.dim and M.C.faint or (hot and M.C.accent_hi or M.C.accent)
   arc(cx, cy, ring, KNOB_SWEEP_START, KNOB_SWEEP_START + KNOB_SWEEP, S(3), M.C.knob_track)
-  arc(cx, cy, ring, KNOB_SWEEP_START, a, S(3), hot and M.C.accent_hi or M.C.accent)
+  arc(cx, cy, ring, KNOB_SWEEP_START, a, S(3), accent)
   if k.steps then
     local steps = k.hi - k.lo + 1
     for i = 0, steps - 1 do
       local st = steps > 1 and i / (steps - 1) or 0
       local sa = KNOB_SWEEP_START + st * KNOB_SWEEP
-      M.set(st <= t + 1e-6 and M.C.accent or M.C.knob_track)
+      M.set(st <= t + 1e-6 and accent or M.C.knob_track)
       dot(cx + math.cos(sa) * (ring + S(6)), cy + math.sin(sa) * (ring + S(6)), S(2))
     end
   end
@@ -386,38 +406,9 @@ function M.knob(id, x, y, w, k)
   local co, si = math.cos(a), math.sin(a)
   thick_line(cx + co * R * 0.22, cy + si * R * 0.22, cx + co * R * 0.66, cy + si * R * 0.66, S(2.5))
 
-  M.text(k.label, x, y + dial_h + 2, "label", M.C.dim, "center", w)
-  M.text(k.format(v), x, y + dial_h + line_h + 6, "small", M.C.text, "center", w)
+  M.text(M.fit(k.label, "label", w - 4), x, y + dial_h + 2, "label", M.C.dim, "center", w)
+  M.text(M.fit(k.format(v), "small", w - 4), x, y + dial_h + line_h + 6, "small", k.dim and M.C.dim or M.C.text, "center", w)
   return v, h
-end
-
-function M.slider(id, x, y, w, h, value, lo, hi, opts)
-  local hovered, active, _, double = press(id, x, y, w, h)
-  local m = M.mouse
-  local v = value
-  local step = opts.step or 1
-  if active and m.down then
-    local t = math.max(0, math.min(1, (m.x - x) / w))
-    v = lo + math.floor(t * (hi - lo) / step + 0.5) * step
-  end
-  if hovered and m.wheel ~= 0 then
-    v = math.max(lo, math.min(hi, v + (m.wheel > 0 and step or -step)))
-    m.wheel_used = true
-  end
-  if double and opts.default then
-    v = opts.default
-  end
-  local t = hi > lo and (v - lo) / (hi - lo) or 0
-  local track_h = 4
-  local ty = y + (h - track_h) / 2
-  M.rrect(x, ty, w, track_h, 2, M.C.frame_hi)
-  if t > 0 then
-    M.rrect(x, ty, math.max(track_h, w * t), track_h, 2, M.C.accent)
-  end
-  M.set((hovered or active) and M.C.accent_hi or M.C.text)
-  dot(S(x + w * t), Y(y + h / 2), S(6))
-  M.hover_hint(x, y, w, h, opts.hint)
-  return v
 end
 
 return M
