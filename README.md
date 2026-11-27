@@ -1,16 +1,57 @@
 # ReaRMG
 
-A REAPER script that writes random MIDI notes in a scale, with a seed and one-key re-rolls.
+Reaper Random MIDI Generator. A REAPER script that writes random MIDI notes in a scale, with a seed and one-key re-rolls.
+
+- **Generate** notes in a key over a time selection, as a singable line rather than random jumps.
+- **Re-pitch** selected notes into a key and keep their rhythm.
+- **Live preview** while you change settings. Apply is a single undo step. Cancel puts everything back.
+- **Seeded**, so a result you like can be reproduced. Press R to re-roll.
+- No SWS needed.
 
 ## Install
 
-Download the latest version from [Releases](https://github.com/starzonmyarmz/rearmg/releases/latest).
+1. In REAPER, open Extensions → ReaPack → Import repositories, and paste:
+   ```
+   https://starzonmyarmz.github.io/rearmg/index.xml
+   ```
+2. In Extensions → ReaPack → Browse packages, install **ReaRMG**.
+3. The dialog also needs **ReaImGui** (ReaTeam Extensions). ReaRMG offers to open it in ReaPack if it's missing.
+
+Manual install: download the [latest release](https://github.com/starzonmyarmz/rearmg/releases/latest), copy the `MIDI Editor` folder into REAPER's `Scripts` folder, then load `ReaRMG.lua` from Actions → Load ReaScript.
+
+## Use
+
+Select some notes, run **ReaRMG**, and press R until you like what you hear. Enter applies, Esc cancels.
+
+What it works on depends on where you run it:
+
+| Where | What happens |
+|---|---|
+| MIDI editor, notes selected | Re-pitches the selected notes |
+| MIDI editor, no notes selected | Generates over the time selection, or the whole item |
+| Arrange view, MIDI items selected | Generates over the time selection, or re-pitches the whole item when there's none |
+| Arrange view, a track and a time selection | Creates a MIDI item and generates into it |
+
+The Mode menu overrides this.
+
+Three actions come with it, in both the Main and MIDI Editor sections:
+
+| Action | Suggested shortcut |
+|---|---|
+| ReaRMG: the dialog | Alt+R |
+| ReaRMG - Re-roll: last settings, new seed, no dialog | Shift+Alt+R |
+| ReaRMG - Repeat last: last settings and seed, no dialog | |
+
+When key snap is on in the MIDI editor, ReaRMG uses its key and scale. The presets (Melody, Bassline, Arp, Sparse pad) are a good place to start, and **Surprise me** randomizes the settings themselves.
 
 ## Develop
 
 ```sh
+scripts/test                # Lua 5.4 syntax check and tests, outside REAPER
 scripts/release --dry-run   # what the next release would be
 ```
+
+`MIDI Editor/lib/core.lua` is plain Lua with no REAPER calls, so it runs under `lua` for tests. `tests/fake_reaper.lua` stands in for the REAPER API in the I/O tests.
 
 ## Releases
 
@@ -23,7 +64,7 @@ Versions follow [SemVer](https://semver.org), and the commits since the last rel
 | `fix`, `perf`, `revert` | patch |
 | anything else | no release |
 
-`scripts/release` shows the computed bump and the changelog, then commits, tags `vX.Y.Z` and pushes. Pass `patch`, `minor`, `major` or an exact version to override, and `--dry-run` to only look. The tag runs `.github/workflows/release.yml`.
+`scripts/release` shows the computed bump and the changelog, then commits, tags `vX.Y.Z` and pushes. `scripts/pre-release.sh` writes the version and changelog into the `@version` and `@changelog` headers of `ReaRMG.lua`, which is what ReaPack reads. The tag runs `.github/workflows/release.yml` and `.github/workflows/index.yml`, which publishes the ReaPack index to GitHub Pages.
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 

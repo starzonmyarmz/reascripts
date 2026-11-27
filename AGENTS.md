@@ -5,18 +5,34 @@ A REAPER script that writes random MIDI notes in a scale, with a seed and one-ke
 ## Commands
 
 ```sh
+scripts/test                # Lua 5.4 syntax check and tests
 scripts/release --dry-run   # what the next release would be
 ```
 
 ## Layout
 
-- `scripts/`: release tooling (`release`, `version.sh`, `changelog-notes`, `check-changelog`).
+- `MIDI Editor/`: the ReaPack package. reapack-index skips files at the repo root, so it has to live in a category folder.
+  - `ReaRMG.lua`: the ReaImGui dialog with live preview. Its header is the package's metadata (`@version`, `@changelog`, `@provides`).
+  - `ReaRMG - Re-roll.lua`, `ReaRMG - Repeat last.lua`: headless actions. They don't load ReaImGui.
+  - `lib/core.lua`: scales, the PRNG and the generators. Pure Lua, no `reaper` calls.
+  - `lib/settings.lua`: defaults, presets, ExtState encoding.
+  - `lib/reaper_io.lua`: picks the target from context, reads and writes takes, snapshots, undo.
+- `tests/`: `run.lua` runs every `test_*.lua`. `fake_reaper.lua` fakes the REAPER API calls `reaper_io` uses.
+- `scripts/`: release tooling (`release`, `version.sh`, `pre-release.sh`, `changelog-notes`, `check-changelog`) and `test`.
 
 ## Invariants and footguns
 
 What was learned the hard way. Add to this list whenever something breaks in a way the code doesn't make obvious.
 
 - Tags are always `v` + the exact version. A tag without the `v` never triggers the release workflow.
+- REAPER runs Lua 5.4. Test with 5.4; Homebrew's `lua` is newer.
+- Seeds must give the same notes everywhere, so randomness only comes from `core.rng`, never `math.random`. The golden values in `tests/test_core.lua` guard this. Changing the order generators draw numbers in changes every saved seed's result.
+- Work in project QN, never seconds, so tempo changes stay on the grid.
+- Every write restores the snapshot first. Re-pitch uses note indices read from the untouched take, and they're only valid against that state.
+- Never write same-pitch overlapping notes. Generate is monophonic, and re-pitch excludes the pitches of overlapping neighbours.
+- Lib files carry `@noindex` and are listed in `@provides` without `[main]`, so they stay out of the Action List.
+- The version lives in `@version` in `ReaRMG.lua`, written by `scripts/pre-release.sh`. reapack-index makes a version from each commit that changes it, so never edit it by hand.
+- Load ReaImGui only through `require 'imgui' '0.10'`. ReaTeam rejects scripts that skip the versioned API.
 
 ## Conventions
 
@@ -29,4 +45,4 @@ What was learned the hard way. Add to this list whenever something breaks in a w
 
 Releases happen only when asked. Never bump, tag or publish on your own.
 
-`scripts/release` works out the bump from commits since the last tag, finalizes the changelog, commits `chore(Release): X.Y.Z`, tags `vX.Y.Z` and pushes. The tag triggers `.github/workflows/release.yml`.
+`scripts/release` works out the bump from commits since the last tag, finalizes the changelog, runs `scripts/pre-release.sh` to update the script header, commits `chore(Release): X.Y.Z`, tags `vX.Y.Z` and pushes. The tag triggers `.github/workflows/release.yml` and `.github/workflows/index.yml`.
