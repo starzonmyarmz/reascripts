@@ -18,8 +18,9 @@
 --
 --   Reaper Random MIDI Generator. Writes random notes in a key over a time
 --   selection, or re-pitches selected notes into a key while keeping their
---   rhythm. Results come from a seed, so a take can be reproduced, and the
---   preview updates live until you apply it as a single undo step.
+--   rhythm. Results come from a seed, so a take can be reproduced. The
+--   preview updates live, and closing the panel keeps the notes as a single
+--   undo step.
 --
 --   - ReaRMG: the panel, with live preview.
 --   - ReaRMG - Re-roll: runs with the last settings and a new seed.

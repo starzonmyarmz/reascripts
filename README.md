@@ -43,7 +43,7 @@ Three actions come with it, in both the Main and MIDI Editor sections:
 | ReaRMG - Re-roll: last settings, new seed, no panel | Shift+Alt+R |
 | ReaRMG - Repeat last: last settings and seed, no panel | |
 
-Drag a knob up or down to turn it, and double-click it to reset. Drag the panel's title bar into REAPER's layout to dock it.
+Drag a knob up or down to turn it, Shift-drag for fine control, and double-click it to reset. Right-click the panel to dock it or change its accent color.
 
 When key snap is on in the MIDI editor, ReaRMG uses its key and scale. The presets (Melody, Bassline, Arp, Sparse pad) are a good place to start, and the presets menu's **Surprise me** randomizes the settings themselves.
 

@@ -14,7 +14,7 @@ scripts/release --dry-run   # what the next release would be
 - `MIDI Editor/`: the ReaPack package. reapack-index skips files at the repo root, so it has to live in a category folder.
   - `ReaRMG.lua`: the panel with live preview, drawn with REAPER's built-in `gfx`. Its header is the package's metadata (`@version`, `@changelog`, `@provides`).
   - `ReaRMG - Re-roll.lua`, `ReaRMG - Repeat last.lua`: headless actions.
-  - `lib/ui.lua`: immediate-mode widgets on `gfx` (knobs, buttons, dropdowns, sliders, toggles, native menus) with Retina scaling.
+  - `lib/ui.lua`: immediate-mode widgets on `gfx` (knobs, buttons, dropdowns, native menus) with Retina scaling.
   - `lib/core.lua`: scales, the PRNG and the generators. Pure Lua, no `reaper` calls.
   - `lib/settings.lua`: defaults, presets, ExtState encoding.
   - `lib/reaper_io.lua`: picks the target from context, reads and writes takes, snapshots, undo.
