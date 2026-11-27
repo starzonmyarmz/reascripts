@@ -71,6 +71,10 @@ Versions follow [SemVer](https://semver.org), and the commits since the last rel
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
+## Vibe-coded
+
+ReaRMG was written with [Claude Code](https://claude.com/claude-code). I designed it, steered every change and use it in REAPER, and the tests run on every push, but most of the code was written by an AI. Bug reports are welcome.
+
 ## License
 
 [MIT](LICENSE)
