@@ -20,10 +20,26 @@ local function fake_gfx()
   local function count(name)
     g.calls[name] = (g.calls[name] or 0) + 1
   end
-  for _, name in ipairs({ "set", "rect", "circle", "line", "triangle", "drawstr", "update", "quit" }) do
+  for _, name in ipairs({ "set", "line", "triangle", "update", "quit" }) do
     g[name] = function()
       count(name)
     end
+  end
+  g.max_right = 0
+  local function extend(right)
+    g.max_right = math.max(g.max_right, right)
+  end
+  g.rect = function(x, _, w)
+    count("rect")
+    extend(x + w)
+  end
+  g.circle = function(x, _, r)
+    count("circle")
+    extend(x + r)
+  end
+  g.drawstr = function(str)
+    count("drawstr")
+    extend(g.x + #str * 7 * g.ext_retina)
   end
   g.init = function()
     g.ext_retina = 2
@@ -33,7 +49,7 @@ local function fake_gfx()
     count("setfont")
   end
   g.measurestr = function(str)
-    return #str * 7, 14
+    return #str * 7 * g.ext_retina, 14 * g.ext_retina
   end
   g.showmenu = function()
     count("showmenu")
@@ -169,10 +185,29 @@ test("knobs break into balanced rows when the panel is narrow", function()
   eq(ui.columns(3, 400, 92), 3)
 end)
 
-test("a narrow docked panel still runs", function()
-  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
-  g.w = 520
-  ok(step(3))
+test("nothing is drawn past the right edge at any width, with More open", function()
+  for _, mode in ipairs({ "generate", "repitch" }) do
+    local opts = mode == "generate" and { ts = { 0, 8 }, track = "track" } or { section = 32060 }
+    local step, g = run_dialog(opts)
+    if mode == "repitch" then
+      local _, take = fake.add_item(0, 8, { { s = 0, e = 1, p = 60, sel = true } })
+      fake.open_editor(take)
+      step(16)
+    end
+    step()
+    local ui = require("ui")
+    local more = ui.rects.more
+    click(g, more.x + 5, more.y + 5, step)
+    step()
+    ok(ui.rects.more_repeat_weight, mode .. ": More opened")
+    for logical_w = 640, 240, -20 do
+      g.w = logical_w * 2
+      step()
+      g.max_right = 0
+      step()
+      ok(g.max_right <= g.w, string.format("%s: drew to %d at width %d", mode, g.max_right / 2, logical_w))
+    end
+  end
 end)
 
 test("right-clicking the panel docks and undocks it", function()

@@ -65,14 +65,21 @@ local ROW_GAP = 10
 local SECTION_GAP = 22
 local REROLL_H = 44
 local MORE_ROW_H = 36
-local MORE_LABEL_W = 170
+local MORE_LABEL_W = 190
 local MORE_VALUE_W = 56
+local MORE_MENU_MAX_W = 220
 local WIN_W, WIN_H = 460, 400
 local CONTEXT_CHECK_FRAMES = 15
 local KEY_ESC, KEY_R, KEY_R_UPPER = 27, 114, 82
 local CLOSE_SIZE = 26
 local KNOB_MIN_CELL = 92
 local SEED_MIN_W = 90
+local SEED_MAX_W = 160
+local REROLL_MIN_W, REROLL_MAX_W = 140, 220
+local PRESETS_MIN_W, PRESETS_MAX_W = 110, 170
+local STATUS_MIN_W = 70
+local SMALL_LINE_H = 16
+local MORE_STACK_BELOW = 330
 local UNDO_KEYS = ui.IS_MAC and "Cmd+Z" or "Ctrl+Z"
 
 local s = settings.load_last() or settings.sanitize(settings.DEFAULTS)
@@ -277,22 +284,35 @@ local function presets_menu(x, y)
   end
 end
 
+local function clamp(v, lo, hi)
+  return math.max(lo, math.min(hi, v))
+end
+
 local function draw_header(w)
   local y = 18
   ui.text("ReaRMG", PAD, y + 4, "title", C.accent)
   local title_w = ui.measure("ReaRMG", "title")
   local close_x = w - PAD - CLOSE_SIZE + 6
-  local presets_w = 150
+  local free = close_x - ROW_GAP - PAD - title_w - ROW_GAP
+  local presets_w = clamp(free - STATUS_MIN_W, PRESETS_MIN_W, PRESETS_MAX_W)
+  presets_w = math.min(presets_w, math.max(0, free))
   local presets_x = close_x - ROW_GAP - presets_w
   local status = resolved and rio.describe(resolved) or ""
-  ui.text(ui.fit(status, "small", presets_x - PAD - title_w - 20), PAD + title_w + 10, y + 7, "small", C.dim)
-  if ui.dropdown("presets", presets_x, y, presets_w, ROW_H, selected_preset or "Presets", "Presets, saving your own, and random settings") then
+  local status_w = presets_x - PAD - title_w - 20
+  local status_inline = status_w >= STATUS_MIN_W
+  if status_inline then
+    ui.text(ui.fit(status, "small", status_w), PAD + title_w + 10, y + 7, "small", C.dim)
+  end
+  if presets_w > 0 and ui.dropdown("presets", presets_x, y, presets_w, ROW_H, selected_preset or "Presets", "Presets, saving your own, and random settings") then
     presets_menu(presets_x, y + ROW_H)
   end
   if ui.close_button("close", close_x, y + (ROW_H - CLOSE_SIZE) / 2, CLOSE_SIZE, "Close and keep the notes. " .. UNDO_KEYS .. " undoes them in one step.") then
     close_requested = true
   end
-  y = y + ROW_H + SECTION_GAP - 4
+  y = y + ROW_H + ROW_GAP
+  if not status_inline and status ~= "" then
+    y = y + ui.text_wrapped(status, PAD, y, w - 2 * PAD, "small", C.dim, SMALL_LINE_H)
+  end
 
   local messages = {}
   if err then
@@ -303,20 +323,21 @@ local function draw_header(w)
     end
   end
   for _, m in ipairs(messages) do
-    ui.text(ui.fit(m[1], "small", w - 2 * PAD), PAD, y, "small", m[2])
-    y = y + 18
+    y = y + ui.text_wrapped(m[1], PAD, y, w - 2 * PAD, "small", m[2], SMALL_LINE_H)
   end
-  return y
+  return y + SECTION_GAP - ROW_GAP - 4
 end
 
-local ROOT_W, SCALE_MIN_W, SCALE_MAX_W, OCTAVE_W, TO_W, GAP = 56, 120, 180, 52, 20, 6
+local ROOT_W, SCALE_MIN_W, SCALE_MAX_W, OCTAVE_W, OCTAVE_MAX_W, TO_W, GAP = 56, 120, 260, 52, 110, 20, 6
 
 local function draw_key(y, w)
+  local avail = w - 2 * PAD
   local range_label_w = ui.measure("RANGE", "label") + 8
   local range_w = range_label_w + OCTAVE_W * 2 + TO_W
-  local inline_scale_w = w - 2 * PAD - ROOT_W - GAP - 16 - range_w
+  local inline_scale_w = avail - ROOT_W - GAP - 16 - range_w
   local inline = inline_scale_w >= SCALE_MIN_W
-  local scale_w = inline and math.min(SCALE_MAX_W, inline_scale_w) or math.min(SCALE_MAX_W, w - 2 * PAD - ROOT_W - GAP)
+  local scale_w = inline and math.min(SCALE_MAX_W, inline_scale_w) or math.max(0, avail - ROOT_W - GAP)
+  local octave_w = inline and OCTAVE_W or clamp((avail - range_label_w - TO_W) / 2, OCTAVE_W, OCTAVE_MAX_W)
 
   local x = PAD
   if ui.dropdown("root", x, y, ROOT_W, ROW_H, core.NOTE_NAMES[s.root + 1], "Key root") then
@@ -361,7 +382,7 @@ local function draw_key(y, w)
     octaves[#octaves + 1] = o
   end
   local function octave_menu(id, prefix, value, ox, hint)
-    if ui.dropdown(id, ox, y, OCTAVE_W, ROW_H, prefix .. value, hint) then
+    if ui.dropdown(id, ox, y, octave_w, ROW_H, prefix .. value, hint) then
       local items = {}
       for _, o in ipairs(octaves) do
         items[#items + 1] = { label = prefix .. o, checked = o == value, value = o }
@@ -374,8 +395,8 @@ local function draw_key(y, w)
     return value
   end
   s.low_octave = octave_menu("lo", "C", s.low_octave, x, "Lowest note")
-  ui.text("to", x + OCTAVE_W, y + 6, "small", C.dim, "center", TO_W)
-  s.high_octave = octave_menu("hi", "B", s.high_octave, x + OCTAVE_W + TO_W, "Highest note")
+  ui.text("to", x + octave_w, y + 6, "small", C.dim, "center", TO_W)
+  s.high_octave = octave_menu("hi", "B", s.high_octave, x + octave_w + TO_W, "Highest note")
   if s.high_octave < s.low_octave then
     s.high_octave = s.low_octave
   end
@@ -520,7 +541,14 @@ local function draw_knobs(y, w, mode)
 end
 
 local function draw_actions(y, w)
-  if ui.button("reroll", PAD, y, 160, REROLL_H, "RE-ROLL", {
+  local avail = w - 2 * PAD
+  local seed_label_w = ui.measure("SEED", "label") + 10
+  local reroll_w = clamp(avail * 0.45, REROLL_MIN_W, REROLL_MAX_W)
+  local inline = avail - reroll_w - 20 - seed_label_w >= SEED_MIN_W
+  if not inline then
+    reroll_w = avail
+  end
+  if ui.button("reroll", PAD, y, reroll_w, REROLL_H, "RE-ROLL", {
     font = "bold",
     bg = C.accent,
     bg_hover = C.accent_hi,
@@ -532,15 +560,14 @@ local function draw_actions(y, w)
     new_seed()
   end
 
-  local x = PAD + 160 + 20
-  local seed_label_w = ui.measure("SEED", "label") + 10
-  if w - PAD - x - seed_label_w < SEED_MIN_W then
+  local x = PAD + reroll_w + 20
+  if not inline then
     x, y = PAD, y + REROLL_H + ROW_GAP
   end
   local _, th = ui.measure("SEED", "label")
   ui.text("SEED", x, y + (REROLL_H - th) / 2, "label", C.dim)
-  x = x + ui.measure("SEED", "label") + 10
-  local seed_w = math.min(110, w - PAD - x)
+  x = x + seed_label_w
+  local seed_w = inline and math.min(SEED_MAX_W, w - PAD - x) or w - PAD - x
   if ui.button("seed", x, y + (REROLL_H - ROW_H) / 2, seed_w, ROW_H, tostring(s.seed), { hint = "Click to type a seed and get a result back" }) then
     local value = ask("ReaRMG", "Seed", tostring(s.seed))
     local n = value and math.tointeger(tonumber(value))
@@ -551,37 +578,45 @@ local function draw_actions(y, w)
   return y + REROLL_H + SECTION_GAP
 end
 
-local function more_label(y, label)
+local function more_layout(y, w, label)
+  local avail = w - 2 * PAD
   local _, th = ui.measure(label)
-  ui.text(label, PAD, y + (MORE_ROW_H - th) / 2, "regular", C.dim)
+  if w < MORE_STACK_BELOW then
+    ui.text(ui.fit(label, "regular", avail), PAD, y, "regular", C.dim)
+    local cy = y + th + 4
+    return PAD, cy, avail, cy + MORE_ROW_H - 4
+  end
+  local label_w = clamp(avail * 0.42, 120, MORE_LABEL_W)
+  ui.text(ui.fit(label, "regular", label_w - 8), PAD, y + (MORE_ROW_H - th) / 2, "regular", C.dim)
+  return PAD + label_w, y, avail - label_w, y + MORE_ROW_H
 end
 
 local function more_slider(y, w, label, key, lo, hi, opts)
-  more_label(y, label)
-  local sx = PAD + MORE_LABEL_W
-  local sw = w - sx - PAD - MORE_VALUE_W
-  s[key] = ui.slider("more_" .. key, sx, y + 4, sw, MORE_ROW_H - 8, s[key], lo, hi, opts)
   local fmt = opts.format or percent
+  local cx, cy, cw, next_y = more_layout(y, w, label)
+  local sw = cw - MORE_VALUE_W
+  s[key] = ui.slider("more_" .. key, cx, cy + 4, sw, MORE_ROW_H - 8, s[key], lo, hi, opts)
   local text = fmt(s[key])
   local _, th = ui.measure(text)
-  ui.text(text, sx + sw, y + (MORE_ROW_H - th) / 2, "regular", C.text, "right", MORE_VALUE_W)
-  return y + MORE_ROW_H
+  ui.text(text, cx + sw, cy + (MORE_ROW_H - th) / 2, "regular", C.text, "right", MORE_VALUE_W)
+  return next_y
 end
 
 local function more_menu(y, w, id, label, list, value, hint)
-  more_label(y, label)
-  local x = PAD + MORE_LABEL_W
-  local dw = math.min(180, w - x - PAD)
-  local dy = y + (MORE_ROW_H - ROW_H) / 2
-  if ui.dropdown(id, x, dy, dw, ROW_H, label_for(list, value), hint) then
-    value = list_menu(list, value, x, dy + ROW_H)
+  local cx, cy, cw, next_y = more_layout(y, w, label)
+  local dw = math.min(MORE_MENU_MAX_W, cw)
+  local dy = cy + (MORE_ROW_H - ROW_H) / 2
+  if ui.dropdown(id, cx, dy, dw, ROW_H, label_for(list, value), hint) then
+    value = list_menu(list, value, cx, dy + ROW_H)
   end
-  return value, y + MORE_ROW_H
+  return value, next_y
 end
 
-local function more_toggle(y, label, on, id, hint)
-  more_label(y, label)
-  local v = ui.toggle(id, PAD + MORE_LABEL_W, y + (MORE_ROW_H - 18) / 2, on, hint)
+local function more_toggle(y, w, label, on, id, hint)
+  local toggle_w = 34
+  local _, th = ui.measure(label)
+  ui.text(ui.fit(label, "regular", w - 2 * PAD - toggle_w - ROW_GAP), PAD, y + (MORE_ROW_H - th) / 2, "regular", C.dim)
+  local v = ui.toggle(id, w - PAD - toggle_w, y + (MORE_ROW_H - 18) / 2, on, hint)
   return v, y + MORE_ROW_H
 end
 
@@ -631,12 +666,12 @@ local function draw_more_rows(y, w, mode)
     end
   end
   if mode == "repitch" then
-    s.repitch_velocity, y = more_toggle(y, "Re-roll velocities", s.repitch_velocity, "repitch_vel")
+    s.repitch_velocity, y = more_toggle(y, w, "Re-roll velocities", s.repitch_velocity, "repitch_vel")
   else
-    s.replace, y = more_toggle(y, "Replace notes in the range", s.replace, "replace", "Clear the notes in the range before writing")
+    s.replace, y = more_toggle(y, w, "Replace notes in the range", s.replace, "replace", "Clear the notes in the range before writing")
   end
   local follow
-  follow, y = more_toggle(y, "Follow editor key snap", s.follow_key, "follow", "Use the MIDI editor's key and scale when key snap is on")
+  follow, y = more_toggle(y, w, "Follow editor key snap", s.follow_key, "follow", "Use the MIDI editor's key and scale when key snap is on")
   if follow and not s.follow_key then
     s.follow_key = true
     rio.apply_editor_key(s)
@@ -695,8 +730,8 @@ local function frame()
   y = draw_more_rows(y, w, mode)
 
   local idle_hint = gfx.dock(-1) & 1 == 1 and "Right-click the panel to undock it" or "Right-click the panel to dock it"
-  ui.text(ui.fit(ui.hint or idle_hint, "small", w - 2 * PAD), PAD, y + 6, "small", C.faint)
-  local content_h = y + 6 + 18 + PAD
+  local hint_h = ui.text_wrapped(ui.hint or idle_hint, PAD, y + 6, w - 2 * PAD, "small", C.faint, SMALL_LINE_H)
+  local content_h = y + 6 + hint_h + PAD
 
   local max_scroll = math.max(0, content_h - ui.height())
   if ui.mouse.wheel ~= 0 and not ui.mouse.wheel_used then

@@ -123,7 +123,10 @@ function M.hit(x, y, w, h)
   return m.x >= x and m.x < x + w and m.y >= y and m.y < y + h
 end
 
+M.rects = {}
+
 local function press(id, x, y, w, h)
+  M.rects[id] = { x = x, y = y, w = w, h = h }
   local m = M.mouse
   local hovered = M.hit(x, y, w, h)
   local double = false
@@ -176,6 +179,31 @@ function M.text(str, x, y, font, color, align, w)
   end
   gfx.x, gfx.y = math.floor(sx + 0.5), math.floor(Y(y) + 0.5)
   gfx.drawstr(str)
+end
+
+function M.wrap(str, font, w)
+  local lines, line = {}, ""
+  for word in str:gmatch("%S+") do
+    local candidate = line == "" and word or line .. " " .. word
+    if line ~= "" and M.measure(candidate, font) > w then
+      lines[#lines + 1] = line
+      line = word
+    else
+      line = candidate
+    end
+  end
+  if line ~= "" then
+    lines[#lines + 1] = line
+  end
+  return lines
+end
+
+function M.text_wrapped(str, x, y, w, font, color, line_h)
+  local lines = M.wrap(str, font, w)
+  for i, line in ipairs(lines) do
+    M.text(M.fit(line, font, w), x, y + (i - 1) * line_h, font, color)
+  end
+  return #lines * line_h
 end
 
 function M.fit(str, font, w)
