@@ -506,7 +506,7 @@ end
 local function draw_actions(y, w)
   if ui.button("reroll", PAD, y, w - 2 * PAD, REROLL_H, "Re-roll", {
     icon = "dice",
-    font = "bold",
+    font = "button",
     bg = C.accent,
     bg_hover = C.accent_hi,
     bg_active = C.accent_lo,
