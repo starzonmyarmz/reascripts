@@ -49,7 +49,6 @@ local ROW_GAP = 10
 local SECTION_GAP = 22
 local REROLL_H = 44
 local WIN_W, WIN_H = 460, 760
-local MIN_WIN_W = 360
 local CONTEXT_CHECK_FRAMES = 15
 local KEY_ESC, KEY_R, KEY_R_UPPER = 27, 114, 82
 local CLOSE_SIZE = 26
@@ -508,13 +507,6 @@ local function draw_actions(y, w)
   return y + REROLL_H + SECTION_GAP
 end
 
-local function enforce_min_width()
-  if gfx.dock(-1) & 1 == 1 or ui.width() >= MIN_WIN_W then
-    return
-  end
-  gfx.init("", MIN_WIN_W, math.floor(ui.height() + 0.5))
-end
-
 local function panel_menu()
   local docked = gfx.dock(-1) & 1 == 1
   local choice = ui.menu({
@@ -552,7 +544,6 @@ local function frame()
   end
 
   ui.begin_frame()
-  enforce_min_width()
   local w = ui.width()
   local mode = resolved and resolved.mode or "generate"
 
