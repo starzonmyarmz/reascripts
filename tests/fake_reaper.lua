@@ -137,6 +137,14 @@ function F.new(opts)
       return a.pitch < b.pitch
     end)
   end
+  r.MIDI_EnumSelNotes = function(take, after)
+    for i = after + 2, #take.notes do
+      if take.notes[i].sel then
+        return i - 1
+      end
+    end
+    return -1
+  end
   r.MIDI_GetGrid = function(take)
     return take.grid, take.swing, 0
   end

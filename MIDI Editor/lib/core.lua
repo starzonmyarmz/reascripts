@@ -27,6 +27,22 @@ end
 
 M.FREE_LENGTHS = { 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4 }
 
+M.LENGTHS = {
+  { id = "short", name = "Short (1/16 to 1/8)", min = 0.25, max = 0.5 },
+  { id = "mixed", name = "Mixed (1/16 to 1/4)", min = 0.25, max = 1 },
+  { id = "long", name = "Long (1/4 to 1/2)", min = 1, max = 2 },
+  { id = "very_long", name = "Very long (1/2 to whole)", min = 2, max = 4 },
+}
+
+local LENGTH_BY_ID = {}
+for _, lengths in ipairs(M.LENGTHS) do
+  LENGTH_BY_ID[lengths.id] = lengths
+end
+
+function M.lengths_for(id)
+  return LENGTH_BY_ID[id] or LENGTH_BY_ID.mixed
+end
+
 local MASK = 0xffffffff
 local EPS = 1e-9
 
@@ -182,11 +198,12 @@ function M.pitch_pool(root, intervals, low_octave, high_octave)
 end
 
 local function degree_weight(s, interval)
+  local pull = s.tonal_pull / 20
   if interval == 0 then
-    return s.root_weight
+    return 1 + pull
   end
   if interval == 7 then
-    return s.fifth_weight
+    return 1 + pull / 2
   end
   return 1
 end
@@ -265,44 +282,33 @@ function M.resolve_grid(s, ctx)
   return grid, ctx.swing or 0
 end
 
-local function lerp(a, b, f)
-  return a + (b - a) * f
-end
-
 local function clamp(v, lo, hi)
   return math.max(lo, math.min(hi, v))
 end
 
-local function rest_at(s, f)
-  return clamp(lerp(s.rest, s.rest_end, f), 0, 100) / 100
-end
-
-local function velocity(rng, s, f)
-  local v = rng:int(s.vel_min, s.vel_max) + math.floor(s.vel_end * f + 0.5)
-  return clamp(v, 1, 127)
+local function velocity(rng, s)
+  return clamp(rng:int(s.vel_min, s.vel_max), 1, 127)
 end
 
 local function length_choices(s)
+  local range = M.lengths_for(s.lengths)
   local out = {}
   for _, len in ipairs(M.FREE_LENGTHS) do
-    if len >= s.len_min - EPS and len <= s.len_max + EPS then
+    if len >= range.min - EPS and len <= range.max + EPS then
       out[#out + 1] = len
     end
-  end
-  if #out == 0 then
-    out[1] = s.len_min
   end
   return out
 end
 
-local function rhythm(rng, s, length, ramp)
+local function rhythm(rng, s, length)
   local choices = length_choices(s)
+  local rest = clamp(s.rest, 0, 100) / 100
   local events = {}
   local t = 0
   while t < length - EPS do
     local d = rng:pick(choices)
-    local f = ramp and t / length or 0
-    events[#events + 1] = { t = t, d = d, rest = rng:chance(rest_at(s, f)) }
+    events[#events + 1] = { t = t, d = d, rest = rng:chance(rest) }
     t = t + d
   end
   return events
@@ -320,7 +326,7 @@ end
 
 local function motif_events(rng, s, pool, length)
   local motif_len = s.motif_len
-  local motif = rhythm(rng, s, math.min(motif_len, length), false)
+  local motif = rhythm(rng, s, math.min(motif_len, length))
   melody(rng, s, pool, motif)
   local mutate = clamp(s.mutate, 0, 100) / 100
   local events = {}
@@ -369,7 +375,7 @@ function M.generate(s, ctx)
   if s.motif_len and s.motif_len > 0 then
     events = motif_events(rng, s, pool, length)
   else
-    events = rhythm(rng, s, length, true)
+    events = rhythm(rng, s, length)
     melody(rng, s, pool, events)
   end
 
@@ -382,7 +388,6 @@ function M.generate(s, ctx)
   local last_start = -math.huge
   for _, ev in ipairs(events) do
     if not ev.rest and ev.index then
-      local f = ev.t / length
       local raw_start = start_qn + ev.t
       local note_start = math.max(start_qn, M.quantize(raw_start, grid, swing, strength))
       local note_end = M.quantize(raw_start + ev.d, grid, swing, strength)
@@ -391,7 +396,7 @@ function M.generate(s, ctx)
       end
       note_end = note_start + (note_end - note_start) * gate
       note_end = math.min(note_end, end_qn)
-      local vel = velocity(rng, s, f)
+      local vel = velocity(rng, s)
       if note_start < end_qn - EPS and note_start > last_start + EPS and note_end - note_start >= min_len then
         local prev = notes[#notes]
         if prev and prev.end_qn > note_start then
@@ -448,10 +453,6 @@ function M.repitch(s, ctx)
     return a.idx < b.idx
   end)
 
-  local first_qn = order[1] and order[1].start_qn or 0
-  local last_qn = order[#order] and order[#order].start_qn or 0
-  local span = last_qn - first_qn
-
   local changes = {}
   local assigned = {}
   local prev
@@ -472,13 +473,12 @@ function M.repitch(s, ctx)
     end
     prev = index
 
-    local f = span > EPS and (note.start_qn - first_qn) / span or 0
     local muted = note.muted
     if rng:chance(clamp(s.thin, 0, 100) / 100) then
       muted = true
     end
     local vel = note.vel
-    local rolled = velocity(rng, s, f)
+    local rolled = velocity(rng, s)
     if s.repitch_velocity then
       vel = rolled
     end
@@ -502,14 +502,6 @@ local SURPRISE_SCALES = {
   "blues",
 }
 
-local SURPRISE_LENGTHS = {
-  { 0.25, 0.5 },
-  { 0.25, 1 },
-  { 0.5, 1 },
-  { 0.5, 2 },
-  { 1, 4 },
-}
-
 function M.surprise(rng, s)
   local out = {}
   for k, v in pairs(s) do
@@ -520,18 +512,14 @@ function M.surprise(rng, s)
   out.low_octave = rng:int(2, 4)
   out.high_octave = out.low_octave + rng:int(1, 2)
   out.max_leap = rng:int(1, 4)
-  out.root_weight = rng:pick({ 1, 2, 3, 4 })
-  out.fifth_weight = rng:pick({ 1, 1.5, 2, 3 })
+  out.tonal_pull = rng:pick({ 0, 20, 40, 60, 80 })
   out.repeat_weight = rng:pick({ 0, 0.2, 0.4, 0.8 })
   out.rest = rng:pick({ 0, 10, 20, 30 })
-  out.rest_end = rng:chance(0.3) and rng:pick({ 0, 20, 40, 60 }) or out.rest
-  local lengths = rng:pick(SURPRISE_LENGTHS)
-  out.len_min, out.len_max = lengths[1], lengths[2]
+  out.lengths = rng:pick({ "short", "mixed", "mixed", "long", "very_long" })
   out.quantize = rng:pick({ 100, 100, 100, 75, 50 })
   out.gate = rng:pick({ 50, 75, 90, 100 })
-  out.motif_len = rng:pick({ 0, 0, 2, 4 })
+  out.motif_len = rng:pick({ 0, 0, 4, 8 })
   out.mutate = rng:pick({ 10, 25, 40 })
-  out.vel_end = rng:chance(0.3) and rng:pick({ -30, -15, 15, 30 }) or 0
   out.seed = M.new_seed(rng:u32())
   return out
 end

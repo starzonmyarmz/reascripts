@@ -239,6 +239,30 @@ function M.resolve(s)
   return { targets = targets, mode = mode, warnings = warnings, pooled = pooled }
 end
 
+local function count_selected_notes(take)
+  local count, i = 0, reaper.MIDI_EnumSelNotes(take, -1)
+  while i >= 0 do
+    count = count + 1
+    i = reaper.MIDI_EnumSelNotes(take, i)
+  end
+  return count
+end
+
+function M.context_signature()
+  local ts, te = reaper.GetSet_LoopTimeRange2(0, false, false, 0, 0, false)
+  local parts = { string.format("%.6f:%.6f", ts, te), tostring(reaper.GetSelectedTrack(0, 0)) }
+  local editor = reaper.MIDIEditor_GetActive()
+  local take = editor and reaper.MIDIEditor_GetTake(editor)
+  if M.in_midi_editor() and take and reaper.ValidatePtr2(0, take, "MediaItem_Take*") then
+    parts[#parts + 1] = tostring(take)
+    parts[#parts + 1] = tostring(count_selected_notes(take) > 0)
+  end
+  for i = 0, reaper.CountSelectedMediaItems(0) - 1 do
+    parts[#parts + 1] = tostring(reaper.GetSelectedMediaItem(0, i))
+  end
+  return table.concat(parts, "|")
+end
+
 function M.describe(resolved)
   local n = #resolved.targets
   local label = M.MODE_LABELS[resolved.mode] or "Generate and re-pitch"

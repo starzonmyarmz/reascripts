@@ -1,5 +1,7 @@
 -- @noindex
 
+local core = require("core")
+
 local M = {}
 
 M.SECTION = "ReaRMG"
@@ -13,20 +15,16 @@ M.DEFAULTS = {
   low_octave = 3,
   high_octave = 4,
   max_leap = 3,
-  root_weight = 3,
-  fifth_weight = 2,
+  tonal_pull = 40,
   repeat_weight = 0.4,
   grid = 0,
   quantize = 100,
   rest = 15,
-  rest_end = 15,
   thin = 0,
-  len_min = 0.25,
-  len_max = 1,
+  lengths = "mixed",
   gate = 90,
   vel_min = 80,
   vel_max = 110,
-  vel_end = 0,
   motif_len = 0,
   mutate = 25,
   replace = true,
@@ -41,10 +39,9 @@ M.PRESETS = {
       low_octave = 4,
       high_octave = 5,
       max_leap = 3,
+      tonal_pull = 40,
       rest = 15,
-      rest_end = 15,
-      len_min = 0.25,
-      len_max = 1,
+      lengths = "mixed",
       gate = 90,
       motif_len = 0,
     },
@@ -55,12 +52,9 @@ M.PRESETS = {
       low_octave = 1,
       high_octave = 2,
       max_leap = 4,
-      root_weight = 5,
-      fifth_weight = 3,
+      tonal_pull = 80,
       rest = 20,
-      rest_end = 20,
-      len_min = 0.5,
-      len_max = 1,
+      lengths = "mixed",
       gate = 80,
       motif_len = 4,
       mutate = 20,
@@ -72,14 +66,13 @@ M.PRESETS = {
       low_octave = 4,
       high_octave = 5,
       max_leap = 2,
+      tonal_pull = 40,
       repeat_weight = 0,
       rest = 0,
-      rest_end = 0,
-      len_min = 0.25,
-      len_max = 0.25,
+      lengths = "short",
       gate = 60,
       quantize = 100,
-      motif_len = 2,
+      motif_len = 4,
       mutate = 15,
     },
   },
@@ -89,10 +82,9 @@ M.PRESETS = {
       low_octave = 3,
       high_octave = 4,
       max_leap = 2,
+      tonal_pull = 40,
       rest = 30,
-      rest_end = 30,
-      len_min = 2,
-      len_max = 4,
+      lengths = "very_long",
       gate = 100,
       vel_min = 60,
       vel_max = 80,
@@ -106,20 +98,15 @@ local RANGES = {
   low_octave = { -1, 9, true },
   high_octave = { -1, 9, true },
   max_leap = { 1, 12, true },
-  root_weight = { 0, 10 },
-  fifth_weight = { 0, 10 },
+  tonal_pull = { 0, 100, true },
   repeat_weight = { 0, 5 },
   grid = { 0, 4 },
   quantize = { 0, 100, true },
   rest = { 0, 95, true },
-  rest_end = { 0, 95, true },
   thin = { 0, 100, true },
-  len_min = { 0.25, 4 },
-  len_max = { 0.25, 4 },
   gate = { 5, 100, true },
   vel_min = { 1, 127, true },
   vel_max = { 1, 127, true },
-  vel_end = { -126, 126, true },
   motif_len = { 0, 16 },
   mutate = { 0, 100, true },
   seed = { 1, 0x7fffffff, true },
@@ -171,8 +158,8 @@ function M.sanitize(s)
   if out.vel_min > out.vel_max then
     out.vel_min, out.vel_max = out.vel_max, out.vel_min
   end
-  if out.len_min > out.len_max then
-    out.len_min, out.len_max = out.len_max, out.len_min
+  if core.lengths_for(out.lengths).id ~= out.lengths then
+    out.lengths = M.DEFAULTS.lengths
   end
   return out
 end
@@ -265,6 +252,14 @@ end
 
 function M.save_last(s)
   reaper.SetExtState(M.SECTION, "last", M.encode(s), true)
+end
+
+function M.load_dock()
+  return math.tointeger(tonumber(reaper.GetExtState(M.SECTION, "dock"))) or 0
+end
+
+function M.save_dock(id)
+  reaper.SetExtState(M.SECTION, "dock", tostring(id), true)
 end
 
 function M.preset_names()

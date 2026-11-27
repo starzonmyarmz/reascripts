@@ -56,7 +56,7 @@ test("generate replaces notes in the time selection and keeps the rest", functio
     { s = 7, e = 8, p = 22 },
   })
   fake.open_editor(take)
-  local s = defaults({ seed = 5, rest = 0, rest_end = 0 })
+  local s = defaults({ seed = 5, rest = 0 })
   local resolved = rio.resolve(s)
   eq(resolved.mode, "generate")
   rio.apply(s, resolved)
@@ -157,6 +157,26 @@ test("re-rolling an item keeps generating new rhythms", function()
     end
     ok(distinct >= 3, "rhythms should differ across re-rolls")
   end
+end)
+
+test("context signature changes with the selection but not with our own preview", function()
+  local rio = load_io({ section = 32060, ts = { 0, 8 } })
+  local _, take = fake.add_item(0, 8, { { s = 0, e = 1, p = 60 } })
+  fake.open_editor(take)
+  local s = defaults({ seed = 1 })
+  local resolved = rio.resolve(s)
+  local snap = rio.snapshot(resolved)
+  rio.write_all(s, resolved)
+  local sig = rio.context_signature()
+  s.seed = 2
+  rio.restore(snap)
+  rio.write_all(s, resolved)
+  eq(rio.context_signature(), sig, "re-rolling must not look like a new selection")
+  take.notes[1].sel = true
+  ok(rio.context_signature() ~= sig, "selecting notes is a new context")
+  take.notes[1].sel = false
+  fake.state.ts = { 2, 6 }
+  ok(rio.context_signature() ~= sig, "a new time selection is a new context")
 end)
 
 test("settings persist through ExtState", function()

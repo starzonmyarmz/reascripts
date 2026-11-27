@@ -124,7 +124,7 @@ test("generate is monophonic", function()
 end)
 
 test("full quantize puts note starts on the grid", function()
-  local s = defaults({ seed = 5, quantize = 100, len_min = 0.25, len_max = 2 })
+  local s = defaults({ seed = 5, quantize = 100, lengths = "mixed" })
   local notes = core.generate(s, { start_qn = 0, end_qn = 16, grid = 0.5, swing = 0 })
   ok(#notes > 0)
   for _, n in ipairs(notes) do
@@ -133,29 +133,30 @@ test("full quantize puts note starts on the grid", function()
   end
 end)
 
-test("zero quantize keeps free lengths like 0.75 beats", function()
-  local found = false
+test("zero quantize keeps free lengths off the grid", function()
+  local off_grid = 0
   for seed = 1, 20 do
-    local s = defaults({ seed = seed, quantize = 0, gate = 100, rest = 0, rest_end = 0, len_min = 0.75, len_max = 0.75 })
+    local s = defaults({ seed = seed, quantize = 0, gate = 100, rest = 0, lengths = "mixed" })
     local notes = core.generate(s, { start_qn = 0, end_qn = 8, grid = 0.5, swing = 0 })
     for _, n in ipairs(notes) do
-      if math.abs(n.start_qn - 0.75) < 1e-9 then
-        found = true
+      local steps = n.start_qn / 0.5
+      if math.abs(steps - math.floor(steps + 0.5)) > 1e-9 then
+        off_grid = off_grid + 1
       end
     end
   end
-  ok(found)
+  ok(off_grid > 0)
 end)
 
 test("last note is clamped to the end of an off-grid range", function()
-  local s = defaults({ seed = 3, rest = 0, rest_end = 0, len_min = 1, len_max = 1, gate = 100 })
+  local s = defaults({ seed = 3, rest = 0, lengths = "long", gate = 100 })
   local notes = core.generate(s, { start_qn = 0, end_qn = 3.3, grid = 1, swing = 0 })
   ok(#notes > 0)
   ok(notes[#notes].end_qn <= 3.3 + 1e-9)
 end)
 
 test("max leap limits the jump between consecutive notes", function()
-  local s = defaults({ seed = 11, max_leap = 1, rest = 0, rest_end = 0, low_octave = 3, high_octave = 6 })
+  local s = defaults({ seed = 11, max_leap = 1, rest = 0, low_octave = 3, high_octave = 6 })
   local pool = core.pitch_pool(s.root, core.scale_intervals(s), s.low_octave, s.high_octave)
   local index_of = {}
   for i, e in ipairs(pool) do
@@ -168,19 +169,40 @@ test("max leap limits the jump between consecutive notes", function()
 end)
 
 test("rest probability thins the output", function()
-  local dense = defaults({ seed = 4, rest = 0, rest_end = 0, len_min = 0.25, len_max = 0.25 })
-  local sparse = defaults({ seed = 4, rest = 80, rest_end = 80, len_min = 0.25, len_max = 0.25 })
+  local dense = defaults({ seed = 4, rest = 0, lengths = "short" })
+  local sparse = defaults({ seed = 4, rest = 80, lengths = "short" })
   local ctx = { start_qn = 0, end_qn = 32, grid = 0.25, swing = 0 }
   ok(#core.generate(sparse, ctx) < #core.generate(dense, ctx) / 2)
 end)
 
 test("motif repeats when mutate is zero", function()
-  local s = defaults({ seed = 8, motif_len = 2, mutate = 0, quantize = 100, len_min = 0.5, len_max = 0.5, rest = 0, rest_end = 0 })
-  local notes = core.generate(s, { start_qn = 0, end_qn = 8, grid = 0.5, swing = 0 })
-  eq(#notes, 16)
-  for i = 5, 16 do
-    eq(notes[i].pitch, notes[i - 4].pitch)
+  local s = defaults({ seed = 8, motif_len = 4, mutate = 0, quantize = 100, lengths = "short", rest = 0 })
+  local notes = core.generate(s, { start_qn = 0, end_qn = 16, grid = 0.25, swing = 0 })
+  local bars = {}
+  for _, n in ipairs(notes) do
+    local bar = math.floor(n.start_qn / 4 + 1e-9)
+    bars[bar] = bars[bar] or {}
+    table.insert(bars[bar], string.format("%.4f:%d", n.start_qn - bar * 4, n.pitch))
   end
+  local first = table.concat(bars[0], " ")
+  for bar = 1, 3 do
+    eq(table.concat(bars[bar], " "), first, "bar " .. bar)
+  end
+end)
+
+test("tonal pull makes the root come up more often", function()
+  local function root_share(pull)
+    local s = defaults({ seed = 6, tonal_pull = pull, root = 0, scale = "major", max_leap = 7 })
+    local notes = core.generate(s, { start_qn = 0, end_qn = 256, grid = 0.25, swing = 0 })
+    local roots = 0
+    for _, n in ipairs(notes) do
+      if n.pitch % 12 == 0 then
+        roots = roots + 1
+      end
+    end
+    return roots / #notes
+  end
+  ok(root_share(100) > root_share(0) * 1.5)
 end)
 
 test("repitch keeps rhythm, stays in key and is reproducible", function()

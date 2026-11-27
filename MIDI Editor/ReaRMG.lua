@@ -56,24 +56,10 @@ local GRIDS = {
   { 1 / 6, "1/16 triplet" },
 }
 
-local LENGTHS = {
-  { 0.25, "1/16" },
-  { 0.5, "1/8" },
-  { 0.75, "Dotted 1/8" },
-  { 1, "1/4" },
-  { 1.5, "Dotted 1/4" },
-  { 2, "1/2" },
-  { 3, "Dotted 1/2" },
-  { 4, "Whole" },
-}
-
 local MOTIFS = {
   { 0, "Off" },
-  { 1, "1 beat" },
-  { 2, "2 beats" },
-  { 4, "4 beats" },
-  { 8, "8 beats" },
-  { 16, "16 beats" },
+  { 4, "1 bar" },
+  { 8, "2 bars" },
 }
 
 local MODES = {
@@ -84,6 +70,8 @@ local MODES = {
 
 local ERROR_COLOR = 0xFF7070FF
 local WARN_COLOR = 0xE0C060FF
+local REAPER_DOCKER = ~0
+local CONTEXT_CHECK_FRAMES = 15
 
 local ctx = ImGui.CreateContext("ReaRMG")
 
@@ -94,9 +82,13 @@ local resolved, snap, err
 local built_mode
 local pooled_ok = false
 local last_key
+local context_sig
+local frame_count = 0
 local finished = false
 local preset_name = ""
 local selected_preset
+local dock_id = settings.load_dock()
+local pending_dock = dock_id ~= 0 and dock_id or nil
 
 local function restore_preview()
   if resolved and snap then
@@ -118,23 +110,23 @@ local function build()
   last_key = nil
   local r, e = rio.resolve(s)
   err = e
-  if not r then
-    return
-  end
-  if r.pooled and not pooled_ok then
-    if not rio.confirm_pooled(r) then
-      err = "The item is pooled. Pick another item, or confirm to edit the whole pool."
-      return
+  if r and r.pooled and not pooled_ok then
+    if rio.confirm_pooled(r) then
+      pooled_ok = true
+    else
+      r, err = nil, "The item is pooled. Pick another item, or confirm to edit the whole pool."
     end
-    pooled_ok = true
   end
-  resolved = r
-  reaper.PreventUIRefresh(1)
-  for _, t in ipairs(resolved.targets) do
-    rio.ensure_item(t)
+  if r then
+    resolved = r
+    reaper.PreventUIRefresh(1)
+    for _, t in ipairs(resolved.targets) do
+      rio.ensure_item(t)
+    end
+    reaper.PreventUIRefresh(-1)
+    snap = rio.snapshot(resolved)
   end
-  reaper.PreventUIRefresh(-1)
-  snap = rio.snapshot(resolved)
+  context_sig = rio.context_signature()
 end
 
 local function preview()
@@ -143,6 +135,7 @@ local function preview()
   end
   restore_preview()
   rio.write_all(s, resolved)
+  context_sig = rio.context_signature()
 end
 
 local function targets_valid()
@@ -179,38 +172,29 @@ local function near(a, b)
   return math.abs(a - b) < 1e-6
 end
 
-local function label_for(list, value)
+local function combo(label, list, value, width)
+  local preview_label = tostring(value)
   for _, entry in ipairs(list) do
-    if near(entry[1], value) then
-      return entry[2]
+    if entry[1] == value or (type(value) == "number" and near(entry[1], value)) then
+      preview_label = entry[2]
     end
   end
-  return tostring(value)
-end
-
-local function combo(label, list, value)
-  local changed = false
-  if ImGui.BeginCombo(ctx, label, label_for(list, value)) then
+  if width then
+    ImGui.SetNextItemWidth(ctx, width)
+  end
+  if ImGui.BeginCombo(ctx, label, preview_label) then
     for _, entry in ipairs(list) do
-      if ImGui.Selectable(ctx, entry[2], near(entry[1], value)) then
-        value, changed = entry[1], true
+      if ImGui.Selectable(ctx, entry[2], preview_label == entry[2]) then
+        value = entry[1]
       end
     end
     ImGui.EndCombo(ctx)
   end
-  return changed, value
+  return value
 end
 
 local function slider(label, key, lo, hi, fmt, tip)
   local _, v = ImGui.SliderInt(ctx, label, s[key], lo, hi, fmt)
-  s[key] = v
-  if tip then
-    ImGui.SetItemTooltip(ctx, tip)
-  end
-end
-
-local function slider_double(label, key, lo, hi, fmt, tip)
-  local _, v = ImGui.SliderDouble(ctx, label, s[key], lo, hi, fmt)
   s[key] = v
   if tip then
     ImGui.SetItemTooltip(ctx, tip)
@@ -227,33 +211,14 @@ local function apply_preset(values)
   s.mode = mode
 end
 
-local function draw_mode()
-  local mode_label = "Auto"
-  for _, m in ipairs(MODES) do
-    if m[1] == s.mode then
-      mode_label = m[2]
-    end
-  end
-  ImGui.SetNextItemWidth(ctx, 140)
-  if ImGui.BeginCombo(ctx, "Mode", mode_label) then
-    for _, m in ipairs(MODES) do
-      if ImGui.Selectable(ctx, m[2], m[1] == s.mode) then
-        s.mode = m[1]
-      end
-    end
-    ImGui.EndCombo(ctx)
-  end
-  ImGui.SameLine(ctx)
-  if ImGui.Button(ctx, "Refresh target") then
-    build()
-  end
-  ImGui.SetItemTooltip(ctx, "Pick up a new item, note or time selection")
-
+local function draw_status()
   if err then
     ImGui.PushTextWrapPos(ctx, 0)
     ImGui.TextColored(ctx, ERROR_COLOR, err)
     ImGui.PopTextWrapPos(ctx)
-  elseif resolved then
+    return
+  end
+  if resolved then
     ImGui.TextDisabled(ctx, rio.describe(resolved))
     for _, w in ipairs(resolved.warnings) do
       ImGui.PushTextWrapPos(ctx, 0)
@@ -334,17 +299,7 @@ local function draw_presets()
 end
 
 local function draw_key()
-  ImGui.SeparatorText(ctx, "Key")
-  local changed, follow = ImGui.Checkbox(ctx, "Follow the MIDI editor's key snap", s.follow_key)
-  if changed then
-    s.follow_key = follow
-    if follow then
-      rio.apply_editor_key(s)
-    end
-  end
-  ImGui.SetItemTooltip(ctx, "When key snap is on in the MIDI editor, use its key and scale")
-
-  ImGui.SetNextItemWidth(ctx, 80)
+  ImGui.SetNextItemWidth(ctx, 70)
   if ImGui.BeginCombo(ctx, "##root", core.NOTE_NAMES[s.root + 1]) then
     for i, name in ipairs(core.NOTE_NAMES) do
       if ImGui.Selectable(ctx, name, s.root == i - 1) then
@@ -355,8 +310,8 @@ local function draw_key()
     ImGui.EndCombo(ctx)
   end
   ImGui.SameLine(ctx)
-  ImGui.SetNextItemWidth(ctx, 180)
-  if ImGui.BeginCombo(ctx, "Key and scale", core.scale_name(s)) then
+  ImGui.SetNextItemWidth(ctx, 170)
+  if ImGui.BeginCombo(ctx, "Key", core.scale_name(s)) then
     for _, scale in ipairs(core.SCALES) do
       if ImGui.Selectable(ctx, scale.name, s.scale == scale.id) then
         s.scale = scale.id
@@ -378,57 +333,65 @@ local function draw_key()
   end
 end
 
-local function draw_melody()
-  ImGui.SeparatorText(ctx, "Melody")
-  slider("Max leap", "max_leap", 1, 8, "%d scale steps", "The biggest jump between neighbouring notes")
-  slider_double("Root weight", "root_weight", 0, 6, "%.1f", "How much more often the root comes up than other notes")
-  slider_double("Fifth weight", "fifth_weight", 0, 6, "%.1f")
-  slider_double("Repeat weight", "repeat_weight", 0, 2, "%.1f", "How likely a note repeats the one before it")
-  local _, motif = combo("Motif length", MOTIFS, s.motif_len)
-  s.motif_len = motif
-  ImGui.SetItemTooltip(ctx, "Generate a short phrase and repeat it with small changes")
-  if s.motif_len > 0 then
-    slider("Mutate", "mutate", 0, 100, "%d%%", "How much each repeat of the motif changes")
-  end
-end
-
-local function draw_rhythm(mode)
-  ImGui.SeparatorText(ctx, "Rhythm")
+local function draw_main(mode)
   if mode == "repitch" then
     slider("Thin out", "thin", 0, 100, "%d%%", "Mutes this share of the notes")
-    local _, v = ImGui.Checkbox(ctx, "Re-roll velocities", s.repitch_velocity)
-    s.repitch_velocity = v
-    return
+  else
+    local lengths = {}
+    for i, l in ipairs(core.LENGTHS) do
+      lengths[i] = { l.id, l.name }
+    end
+    s.lengths = combo("Note lengths", lengths, s.lengths)
+    slider("Rests", "rest", 0, 95, "%d%%", "The share of steps left silent")
   end
-  local _, grid = combo("Grid", GRIDS, s.grid)
-  s.grid = grid
-  slider("Quantize", "quantize", 0, 100, "%d%%", "100% puts notes on the grid. 0% keeps free lengths, like dotted notes off the beat.")
-  local _, lmin = combo("Shortest note", LENGTHS, s.len_min)
-  local _, lmax = combo("Longest note", LENGTHS, s.len_max)
-  s.len_min, s.len_max = lmin, math.max(lmin, lmax)
-  slider("Gate", "gate", 5, 100, "%d%%", "How much of each step a note fills")
-  slider("Rests at start", "rest", 0, 95, "%d%%")
-  slider("Rests at end", "rest_end", 0, 95, "%d%%", "Ramp the rests across the selection to thin out or build up")
-  local _, replace = ImGui.Checkbox(ctx, "Replace notes in the range", s.replace)
-  s.replace = replace
+  slider("Max leap", "max_leap", 1, 8, "%d scale steps", "The biggest jump between neighbouring notes")
+  slider("Stick to root and fifth", "tonal_pull", 0, 100, "%d%%", "How much more often the root and fifth come up")
+  if mode ~= "repitch" then
+    s.motif_len = combo("Motif", MOTIFS, s.motif_len)
+    ImGui.SetItemTooltip(ctx, "Generate a short phrase and repeat it with small changes")
+    if s.motif_len > 0 then
+      slider("Mutate", "mutate", 0, 100, "%d%%", "How much each repeat of the motif changes")
+    end
+  end
 end
 
-local function draw_velocity(mode)
-  if mode == "repitch" and not s.repitch_velocity then
+local function draw_more(mode)
+  if not ImGui.CollapsingHeader(ctx, "More") then
     return
   end
-  ImGui.SeparatorText(ctx, "Velocity")
-  slider("Lowest", "vel_min", 1, 127, "%d")
-  slider("Highest", "vel_max", 1, 127, "%d")
-  if s.vel_min > s.vel_max then
-    s.vel_max = s.vel_min
+  s.mode = combo("Mode", MODES, s.mode)
+  ImGui.SetItemTooltip(ctx, "Auto re-pitches selected notes in the MIDI editor and generates everywhere else")
+  local _, follow = ImGui.Checkbox(ctx, "Follow the MIDI editor's key snap", s.follow_key)
+  if follow and not s.follow_key then
+    s.follow_key = true
+    rio.apply_editor_key(s)
   end
-  slider("Drift by end", "vel_end", -60, 60, "%+d", "Adds this much velocity by the end of the selection")
+  s.follow_key = follow
+  if mode == "repitch" then
+    local _, v = ImGui.Checkbox(ctx, "Re-roll velocities", s.repitch_velocity)
+    s.repitch_velocity = v
+  else
+    s.grid = combo("Grid", GRIDS, s.grid)
+    slider("Quantize", "quantize", 0, 100, "%d%%", "100% puts notes on the grid. 0% keeps free lengths, like dotted notes off the beat.")
+    slider("Gate", "gate", 5, 100, "%d%%", "How much of each step a note fills")
+    local _, replace = ImGui.Checkbox(ctx, "Replace notes in the range", s.replace)
+    s.replace = replace
+  end
+  local _, repeat_weight = ImGui.SliderDouble(ctx, "Repeat notes", s.repeat_weight, 0, 2, "%.1f")
+  s.repeat_weight = repeat_weight
+  ImGui.SetItemTooltip(ctx, "How likely a note repeats the one before it")
+  if mode ~= "repitch" or s.repitch_velocity then
+    slider("Lowest velocity", "vel_min", 1, 127, "%d")
+    slider("Highest velocity", "vel_max", 1, 127, "%d")
+    if s.vel_min > s.vel_max then
+      s.vel_max = s.vel_min
+    end
+  end
 end
 
 local function draw_footer()
   ImGui.Separator(ctx)
-  ImGui.SetNextItemWidth(ctx, 140)
+  ImGui.SetNextItemWidth(ctx, 120)
   local changed, seed = ImGui.InputInt(ctx, "Seed", s.seed, 0, 0)
   if changed then
     s.seed = math.max(1, math.min(0x7fffffff, seed))
@@ -437,6 +400,7 @@ local function draw_footer()
   if ImGui.Button(ctx, "Re-roll (R)") then
     new_seed()
   end
+  ImGui.SameLine(ctx)
   if ImGui.Button(ctx, "Surprise me") then
     local mode = s.mode
     s = settings.sanitize(core.surprise(core.rng(core.new_seed(rio.entropy())), s))
@@ -444,27 +408,25 @@ local function draw_footer()
     selected_preset = nil
   end
   ImGui.SetItemTooltip(ctx, "Randomize the settings themselves, within musical bounds")
-  ImGui.SameLine(ctx)
-  if ImGui.Button(ctx, "Reset to defaults") then
-    local mode, seed = s.mode, s.seed
-    s = settings.sanitize(settings.DEFAULTS)
-    s.mode, s.seed = mode, seed
-    rio.apply_editor_key(s)
-    selected_preset = nil
-  end
   ImGui.Spacing(ctx)
   local apply = false
   if not resolved then
     ImGui.BeginDisabled(ctx)
   end
-  if ImGui.Button(ctx, "Apply (Enter)", 130) then
+  if ImGui.Button(ctx, "Apply (Enter)", 120) then
     apply = true
   end
   if not resolved then
     ImGui.EndDisabled(ctx)
   end
   ImGui.SameLine(ctx)
-  local cancel = ImGui.Button(ctx, "Cancel (Esc)", 130)
+  local cancel = ImGui.Button(ctx, "Cancel (Esc)", 120)
+  ImGui.SameLine(ctx)
+  local changed_dock, docked = ImGui.Checkbox(ctx, "Dock", dock_id < 0)
+  if changed_dock then
+    pending_dock = docked and REAPER_DOCKER or 0
+  end
+  ImGui.SetItemTooltip(ctx, "Dock the window in REAPER's docker")
   return apply, cancel
 end
 
@@ -488,25 +450,38 @@ local function frame()
     return
   end
 
+  frame_count = frame_count + 1
   if s.mode ~= built_mode then
+    build()
+  elseif frame_count % CONTEXT_CHECK_FRAMES == 0 and rio.context_signature() ~= context_sig then
     build()
   end
   if resolved and not targets_valid() then
     resolved, snap = nil, nil
-    err = "The MIDI item was deleted. Select another and press Refresh target."
+    err = "The MIDI item was deleted. Select another one."
   end
 
-  ImGui.SetNextWindowSize(ctx, 460, 720, ImGui.Cond_FirstUseEver)
+  if pending_dock then
+    ImGui.SetNextWindowDockID(ctx, pending_dock)
+    pending_dock = nil
+  end
+  ImGui.SetNextWindowSize(ctx, 420, 520, ImGui.Cond_FirstUseEver)
   local visible, open = ImGui.Begin(ctx, "ReaRMG", true)
   local apply, cancel = false, false
   if visible then
-    draw_mode()
-    draw_presets()
+    local current_dock = ImGui.GetWindowDockID(ctx)
+    if current_dock ~= dock_id then
+      dock_id = current_dock
+      settings.save_dock(dock_id)
+    end
     local mode = resolved and resolved.mode or s.mode
+    draw_status()
+    draw_presets()
+    ImGui.Spacing(ctx)
     draw_key()
-    draw_melody()
-    draw_rhythm(mode)
-    draw_velocity(mode)
+    draw_main(mode)
+    ImGui.Spacing(ctx)
+    draw_more(mode)
     local a, c = draw_footer()
     local ka, kc = shortcuts()
     apply, cancel = a or ka, c or kc
