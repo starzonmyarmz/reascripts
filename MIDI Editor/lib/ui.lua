@@ -3,7 +3,8 @@
 local M = {}
 
 local os_name = reaper.GetOS()
-local FACE = (os_name:match("^OSX") or os_name:match("^macOS")) and "Helvetica Neue" or "Arial"
+M.IS_MAC = (os_name:match("^OSX") or os_name:match("^macOS")) ~= nil
+local FACE = M.IS_MAC and "Helvetica Neue" or "Arial"
 local BOLD = string.byte("b")
 
 M.FONTS = {
@@ -229,6 +230,19 @@ function M.button(id, x, y, w, h, label, opts)
   local color = opts.disabled and M.C.faint or opts.color or M.C.text
   M.text(label, x, y + (h - th) / 2, font, color, "center", w)
   M.hover_hint(x, y, w, h, opts.hint)
+  return clicked
+end
+
+function M.close_button(id, x, y, size, hint)
+  local hovered, active, clicked = press(id, x, y, size, size)
+  if hovered or active then
+    M.rrect(x, y, size, size, size / 2, active and M.C.frame_active or M.C.frame_hi)
+  end
+  M.set(hovered and M.C.text or M.C.dim)
+  local inset = size * 0.34
+  thick_line(S(x + inset), Y(y + inset), S(x + size - inset), Y(y + size - inset), S(1.6))
+  thick_line(S(x + size - inset), Y(y + inset), S(x + inset), Y(y + size - inset), S(1.6))
+  M.hover_hint(x, y, size, size, hint)
   return clicked
 end
 

@@ -69,7 +69,9 @@ local MORE_LABEL_W = 170
 local MORE_VALUE_W = 56
 local WIN_W, WIN_H = 460, 400
 local CONTEXT_CHECK_FRAMES = 15
-local KEY_ESC, KEY_ENTER, KEY_R, KEY_R_UPPER = 27, 13, 114, 82
+local KEY_ESC, KEY_R, KEY_R_UPPER = 27, 114, 82
+local CLOSE_SIZE = 26
+local UNDO_KEYS = ui.IS_MAC and "Cmd+Z" or "Ctrl+Z"
 
 local s = settings.load_last() or settings.sanitize(settings.DEFAULTS)
 rio.apply_editor_key(s)
@@ -83,6 +85,7 @@ local frame_count = 0
 local finished = false
 local selected_preset
 local more_open = false
+local close_requested = false
 local knob_state = {}
 
 local dock, win_x, win_y = settings.load_window()
@@ -151,28 +154,28 @@ local function save_window()
   end
 end
 
-local function finish(apply)
+local function commit()
+  if not resolved then
+    return
+  end
+  restore_preview()
+  rio.discard_created(resolved)
+  rio.apply(s, resolved)
+  settings.save_last(s)
+  resolved, snap = nil, nil
+end
+
+local function finish()
   if finished then
     return
   end
   finished = true
   save_window()
-  if apply and resolved then
-    restore_preview()
-    rio.discard_created(resolved)
-    rio.apply(s, resolved)
-    settings.save_last(s)
-    resolved, snap = nil, nil
-  else
-    teardown()
-    reaper.UpdateArrange()
-  end
+  commit()
   gfx.quit()
 end
 
-reaper.atexit(function()
-  finish(false)
-end)
+reaper.atexit(finish)
 
 local function near(a, b)
   return math.abs(a - b) < 1e-6
@@ -276,12 +279,16 @@ local function draw_header(w)
   local y = 18
   ui.text("ReaRMG", PAD, y + 4, "title", C.accent)
   local title_w = ui.measure("ReaRMG", "title")
+  local close_x = w - PAD - CLOSE_SIZE + 6
   local presets_w = 150
-  local presets_x = w - PAD - presets_w
+  local presets_x = close_x - ROW_GAP - presets_w
   local status = resolved and rio.describe(resolved) or ""
   ui.text(ui.fit(status, "small", presets_x - PAD - title_w - 20), PAD + title_w + 10, y + 7, "small", C.dim)
   if ui.dropdown("presets", presets_x, y, presets_w, ROW_H, selected_preset or "Presets", "Presets, saving your own, and random settings") then
     presets_menu(presets_x, y + ROW_H)
+  end
+  if ui.close_button("close", close_x, y + (ROW_H - CLOSE_SIZE) / 2, CLOSE_SIZE, "Close and keep the notes. " .. UNDO_KEYS .. " undoes them in one step.") then
+    close_requested = true
   end
   y = y + ROW_H + SECTION_GAP - 4
 
@@ -643,19 +650,6 @@ local function panel_menu()
   end
 end
 
-local function draw_footer(y, w)
-  local button_w = 92
-  local x = w - PAD - button_w * 2 - ROW_GAP
-  local cancel = ui.button("cancel", x, y, button_w, ROW_H, "Cancel", { hint = "Put everything back (Esc)" })
-  local apply = ui.button("apply", x + button_w + ROW_GAP, y, button_w, ROW_H, "Apply", {
-    font = "bold",
-    disabled = resolved == nil,
-    bg = C.frame_active,
-    hint = "Keep these notes as one undo step (Enter)",
-  })
-  return apply, cancel
-end
-
 local function frame()
   if finished then
     return
@@ -665,6 +659,7 @@ local function frame()
   if s.mode ~= built_mode then
     build()
   elseif frame_count % CONTEXT_CHECK_FRAMES == 0 and rio.context_signature() ~= context_sig then
+    commit()
     build()
   end
   if resolved and not targets_valid() then
@@ -674,7 +669,7 @@ local function frame()
 
   local char = gfx.getchar()
   if char < 0 then
-    finish(false)
+    finish()
     return
   end
 
@@ -686,9 +681,7 @@ local function frame()
   y = draw_key(y, w)
   y = draw_knobs(y, w, mode)
   y = draw_actions(y, w)
-  local footer_y = y
   y = draw_more(y)
-  local apply, cancel = draw_footer(footer_y, w)
   y = draw_more_rows(y, w, mode)
 
   local idle_hint = gfx.dock(-1) & 1 == 1 and "Right-click the panel to undock it" or "Right-click the panel to dock it"
@@ -709,10 +702,8 @@ local function frame()
 
   if char == KEY_R or char == KEY_R_UPPER then
     new_seed()
-  elseif char == KEY_ENTER and resolved then
-    apply = true
   elseif char == KEY_ESC then
-    cancel = true
+    close_requested = true
   end
 
   s = settings.sanitize(s)
@@ -722,12 +713,8 @@ local function frame()
     last_key = key
   end
 
-  if apply and resolved then
-    finish(true)
-    return
-  end
-  if cancel then
-    finish(false)
+  if close_requested then
+    finish()
     return
   end
   reaper.defer(frame)

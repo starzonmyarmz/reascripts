@@ -119,10 +119,44 @@ test("dialog draws, previews, re-rolls and applies against a fake gfx", function
   g.mouse_cap = 0
   step()
 
-  g.chars = { 13 }
+  g.chars = { 27 }
   step()
-  eq(fake.state.undo[#fake.state.undo].desc, "ReaRMG: generate notes")
-  ok(not step(), "the dialog closes after Apply")
+  eq(#fake.state.undo, 1)
+  eq(fake.state.undo[1].desc, "ReaRMG: generate notes")
+  ok(#fake.state.items[1].take.notes > 0, "the notes stay")
+  ok(not step(), "the panel closes on Esc")
+end)
+
+test("the close button keeps the notes as one undo step", function()
+  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+  step(2)
+  click(g, g.w / 2 - 22 - 26 + 6 + 13, 18 + 14, step)
+  eq(#fake.state.undo, 1)
+  eq(#fake.state.items, 1)
+  ok(#fake.state.items[1].take.notes > 0)
+end)
+
+test("closing the window keeps the notes too", function()
+  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+  step(2)
+  g.chars = { -1 }
+  step()
+  eq(#fake.state.undo, 1)
+  eq(#fake.state.items, 1)
+end)
+
+test("selecting another item keeps what was made on the first", function()
+  local step = run_dialog({})
+  local item_a, take_a = fake.add_item(0, 8, {})
+  local item_b = fake.add_item(16, 8, {}, { selected = false })
+  step(16)
+  local notes_a = #take_a.notes
+  ok(notes_a > 0, "previewed into the first item")
+  item_a.selected, item_b.selected = false, true
+  step(16)
+  eq(#fake.state.undo, 1, "the first item was committed")
+  eq(#take_a.notes, notes_a, "and kept its notes")
+  ok(#item_b.take.notes > 0, "the second item is now previewed")
 end)
 
 test("right-clicking the panel docks and undocks it", function()
@@ -139,16 +173,6 @@ test("right-clicking the panel docks and undocks it", function()
   g.mouse_cap = 0
   step()
   eq(g.dock_state, 0, "undocked")
-end)
-
-test("dialog Esc restores and discards the preview item", function()
-  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
-  step(2)
-  eq(#fake.state.items, 1)
-  g.chars = { 27 }
-  step()
-  eq(#fake.state.items, 0)
-  eq(#fake.state.undo, 0)
 end)
 
 test("dialog shows an error instead of crashing when there's nothing to work on", function()

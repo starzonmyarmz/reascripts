@@ -4,7 +4,7 @@ Reaper Random MIDI Generator. A REAPER script that writes random MIDI notes in a
 
 - **Generate** notes in a key over a time selection, as a singable line rather than random jumps.
 - **Re-pitch** selected notes into a key and keep their rhythm.
-- **Live preview** while you change settings. Apply is a single undo step. Cancel puts everything back.
+- **Live** as you change settings. Close the panel to keep the notes, and one undo removes everything it wrote.
 - **Seeded**, so a result you like can be reproduced. Press R to re-roll.
 - No SWS needed.
 
@@ -22,7 +22,7 @@ Manual install: download the [latest release](https://github.com/starzonmyarmz/r
 
 ## Use
 
-Select some notes, run **ReaRMG**, and press R until you like what you hear. Enter applies, Esc cancels.
+Select some notes, run **ReaRMG**, and press R until you like what you hear. Then close the panel with × or Esc. Don't like it after all? Undo.
 
 What it works on depends on where you run it:
 
