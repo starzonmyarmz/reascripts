@@ -12,7 +12,7 @@ M.FONTS = {
   small = { 2, 13, 0 },
   label = { 3, 12, BOLD },
   bold = { 4, 14, BOLD },
-  title = { 5, 16, BOLD },
+  title = { 5, 18, BOLD },
   button = { 6, 16, BOLD },
 }
 
