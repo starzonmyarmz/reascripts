@@ -30,7 +30,7 @@ What was learned the hard way. Add to this list whenever something breaks in a w
 - Seeds must give the same notes everywhere, so randomness only comes from `core.rng`, never `math.random`. The golden values in `tests/test_core.lua` guard this. Changing the order generators draw numbers in changes every saved seed's result.
 - Work in project QN, never seconds, so tempo changes stay on the grid.
 - Every write restores the snapshot first. Re-pitch uses note indices read from the untouched take, and they're only valid against that state.
-- Never write same-pitch overlapping notes. Generate is monophonic, and re-pitch excludes the pitches of overlapping neighbours.
+- Never write same-pitch overlapping notes. Generate is monophonic, and re-pitch excludes the pitches of overlapping neighbors.
 - Lib files carry `@noindex` and are listed in `@provides` without `[main]`, so they stay out of the Action List.
 - The version lives in `@version` in `ReaRMG.lua`, written by `scripts/pre-release.sh`. reapack-index makes a version from each commit that changes it, so never edit it by hand.
 - ReaRMG depends on nothing but REAPER. Don't add ReaImGui, SWS or JS_ReaScriptAPI calls.

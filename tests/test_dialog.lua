@@ -292,7 +292,44 @@ test("right-clicking the panel docks and undocks it", function()
   eq(g.dock_state, 0, "undocked")
 end)
 
-test("the right-click menu picks an accent colour and remembers it", function()
+test("resource usage shows under the hint once turned on from the right-click menu", function()
+  local clock = 2000
+  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+  reaper.time_precise = function()
+    clock = clock + 0.01
+    return clock
+  end
+  local texts = {}
+  local drawstr = g.drawstr
+  g.drawstr = function(str)
+    texts[#texts + 1] = str
+    drawstr(str)
+  end
+  local function shown(pattern)
+    for _, t in ipairs(texts) do
+      if t:match(pattern) then
+        return t
+      end
+    end
+  end
+  step(3)
+  ok(not shown("CPU") and not shown("Measuring"), "off by default")
+  g.menu_choice = 7
+  g.mouse_x, g.mouse_y, g.mouse_cap = 400, 600, 2
+  step()
+  g.mouse_cap = 0
+  step()
+  texts = {}
+  for _ = 1, 60 do
+    step()
+  end
+  local line = shown("CPU")
+  ok(line, "usage line drawn")
+  ok(line:match("^ReaRMG is using [%d.]+%% of a CPU core and %d+ KB of memory%.$"), line)
+  eq(require("settings").load_show_resources(), true, "remembered")
+end)
+
+test("the right-click menu picks an accent color and remembers it", function()
   local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
   step()
   local ui = require("ui")
@@ -302,7 +339,7 @@ test("the right-click menu picks an accent colour and remembers it", function()
   step()
   g.mouse_cap = 0
   step()
-  eq(g.last_menu, "Dock panel||!Accent: Amber|Accent: Teal|Accent: Coral|Accent: Violet|Accent: Lime")
+  eq(g.last_menu, "Dock panel||!Accent: Amber|Accent: Teal|Accent: Coral|Accent: Violet|Accent: Lime||Show resource usage")
   eq(ui.accent, "teal")
   eq(ui.C.accent, 0x2EC4B6FF)
   local settings = require("settings")

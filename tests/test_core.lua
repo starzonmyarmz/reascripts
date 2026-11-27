@@ -23,7 +23,7 @@ test("rng is deterministic per seed and differs across seeds", function()
     same_ac = same_ac and x == z
   end
   ok(same_ab, "same seed should repeat")
-  ok(not same_ac, "neighbouring seeds should diverge")
+  ok(not same_ac, "neighboring seeds should diverge")
 end)
 
 test("rng stays within 32 bits and float in [0, 1)", function()

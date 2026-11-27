@@ -70,6 +70,7 @@ local SECTION_GAP = 22
 local REROLL_H = 44
 local WIN_W, WIN_H = 460, 760
 local CONTEXT_CHECK_FRAMES = 15
+local USAGE_WINDOW_SECONDS = 1
 local KEY_ESC, KEY_R, KEY_R_UPPER = 27, 114, 82
 local CLOSE_SIZE = 26
 local KNOB_COLUMNS = 3
@@ -90,6 +91,8 @@ local finished = false
 local selected_preset
 local close_requested = false
 local last_redraw_sig
+local show_resources = settings.load_show_resources()
+local usage = { busy = 0, window_start = reaper.time_precise() }
 local knob_state = {}
 
 local dock, win_x, win_y = settings.load_window()
@@ -314,7 +317,7 @@ local function draw_fields(y, w)
   local octave_w = math.max(OCTAVE_W, (field_w - TO_W) / 2)
 
   field_label("Preset", PAD, y)
-  if ui.dropdown("presets", field_x, y, field_w, ROW_H, selected_preset or "Choose a starting point", "Presets, saving your own, and random settings") then
+  if ui.dropdown("presets", field_x, y, field_w, ROW_H, selected_preset or "Choose a starting point", "Presets, saving your own, and random settings.") then
     presets_menu(field_x, y + ROW_H)
   end
   y = y + ROW_H + ROW_GAP
@@ -322,7 +325,7 @@ local function draw_fields(y, w)
   field_label("Key", PAD, y)
   local x = field_x
   local key_hint = (not key_picked and rio.editor_key()) and "Key: following the MIDI editor's key snap. Pick one to override it."
-    or "Key: root note and scale"
+    or "Key: root note and scale."
   if ui.dropdown("root", x, y, ROOT_W, ROW_H, core.NOTE_NAMES[s.root + 1], key_hint) then
     local items = {}
     for i, name in ipairs(core.NOTE_NAMES) do
@@ -368,10 +371,10 @@ local function draw_fields(y, w)
     end
     return value
   end
-  s.low_octave = octave_menu("lo", "C", s.low_octave, x, "Lowest note")
+  s.low_octave = octave_menu("lo", "C", s.low_octave, x, "Lowest note.")
   local _, to_h = ui.measure("to", "small")
   ui.text("to", x + octave_w, y + (ROW_H - to_h) / 2, "small", C.dim, "center", TO_W)
-  s.high_octave = octave_menu("hi", "B", s.high_octave, x + octave_w + TO_W, "Highest note")
+  s.high_octave = octave_menu("hi", "B", s.high_octave, x + octave_w + TO_W, "Highest note.")
   if s.high_octave < s.low_octave then
     s.high_octave = s.low_octave
   end
@@ -424,7 +427,7 @@ local function knobs_for(mode)
     lo = 1,
     hi = 8,
     default = settings.DEFAULTS.max_leap,
-    hint = "Leap: the biggest jump between neighbouring notes, in scale steps",
+    hint = "Leap: the biggest jump between neighboring notes, in scale steps.",
     format = function(v)
       return v == 1 and "1 step" or v .. " steps"
     end,
@@ -432,10 +435,10 @@ local function knobs_for(mode)
       s.max_leap = v
     end,
   }
-  local pull = percent_knob("pull", "Pull", "tonal_pull", 0, 100, "Pull: how much more often the root and fifth come up")
+  local pull = percent_knob("pull", "Pull", "tonal_pull", 0, 100, "Pull: how much more often the root and fifth come up.")
   if mode == "repitch" then
     return {
-      percent_knob("thin", "Thin", "thin", 0, 100, "Thin: mutes this share of the notes"),
+      percent_knob("thin", "Thin", "thin", 0, 100, "Thin: mutes this share of the notes."),
       leap,
       pull,
       percent_knob("velocity", "Velocity", "vel_variation", 0, 100, "Velocity: how much each note's velocity changes. 0% keeps them as they are."),
@@ -452,7 +455,7 @@ local function knobs_for(mode)
       hi = #core.LENGTHS,
       steps = true,
       default = lengths_index(settings.DEFAULTS.lengths),
-      hint = "Length: Short (1/16 to 1/8), Medium (1/8 to 1/4), Long (1/4 to whole) or Mixed (1/16 to 1/2) notes",
+      hint = "Length: Short (1/16 to 1/8), Medium (1/8 to 1/4), Long (1/4 to whole) or Mixed (1/16 to 1/2) notes.",
       format = function(v)
         return core.LENGTHS[v].name
       end,
@@ -460,8 +463,8 @@ local function knobs_for(mode)
         s.lengths = core.LENGTHS[v].id
       end,
     },
-    percent_knob("rests", "Rests", "rest", 0, 95, "Rests: the share of steps left silent"),
-    percent_knob("gate", "Gate", "gate", 5, 100, "Gate: how much of each step a note fills"),
+    percent_knob("rests", "Rests", "rest", 0, 95, "Rests: the share of steps left silent."),
+    percent_knob("gate", "Gate", "gate", 5, 100, "Gate: how much of each step a note fills."),
     leap,
     pull,
     {
@@ -472,7 +475,7 @@ local function knobs_for(mode)
       hi = #MOTIFS,
       steps = true,
       default = 1,
-      hint = "Motif: repeat a short phrase with small changes",
+      hint = "Motif: repeat a short phrase with small changes.",
       format = function(v)
         return MOTIFS[v][2]
       end,
@@ -526,7 +529,7 @@ local function draw_actions(y, w)
     bg_active = C.accent_lo,
     color = C.on_accent,
     radius = 7,
-    hint = "Re-roll with a new seed (R)",
+    hint = "Re-roll with a new seed. Shortcut: R.",
   }) then
     new_seed()
   end
@@ -543,11 +546,16 @@ local function panel_menu()
   for _, a in ipairs(ui.ACCENTS) do
     items[#items + 1] = { label = "Accent: " .. a.name, checked = ui.accent == a.id, accent = a.id }
   end
+  items[#items + 1] = { separator = true }
+  items[#items + 1] = { label = "Show resource usage", checked = show_resources, action = "resources" }
   local choice = ui.menu(items, ui.mouse.x, ui.mouse.y)
   if not choice then
     return
   end
-  if choice.accent then
+  if choice.action == "resources" then
+    show_resources = not show_resources
+    settings.save_show_resources(show_resources)
+  elseif choice.accent then
     ui.set_accent(choice.accent)
     settings.save_accent(choice.accent)
   elseif docked then
@@ -569,13 +577,16 @@ local function draw_panel()
   y = draw_seed(y, w)
   y = draw_actions(y, w)
 
-  local idle_hint = gfx.dock(-1) & 1 == 1 and "Right-click the panel to undock it or change its colour"
-    or "Right-click the panel to dock it or change its colour"
+  local idle_hint = gfx.dock(-1) & 1 == 1 and "Right-click the panel to undock it or change its color."
+    or "Right-click the panel to dock it or change its color."
   y = y + ROW_GAP
   ui.rect(PAD, y, w - 2 * PAD, 1, C.border)
   y = y + ROW_GAP + 2
-  local hint_h = ui.text_wrapped(ui.hint or idle_hint, PAD, y, w - 2 * PAD, "small", C.dim, SMALL_LINE_H)
-  local content_h = y + hint_h + PAD
+  y = y + ui.text_wrapped(ui.hint or idle_hint, PAD, y, w - 2 * PAD, "small", C.dim, SMALL_LINE_H)
+  if show_resources then
+    y = y + 6 + ui.text_wrapped(usage.text or "Measuring resource usage...", PAD, y + 6, w - 2 * PAD, "small", C.dim, SMALL_LINE_H)
+  end
+  local content_h = y + PAD
 
   local max_scroll = math.max(0, content_h - ui.height())
   if ui.mouse.wheel ~= 0 and not ui.mouse.wheel_used then
@@ -590,10 +601,21 @@ local function draw_panel()
   end
 end
 
+local function measure_usage(started)
+  local now = reaper.time_precise()
+  usage.busy = usage.busy + (now - started)
+  local elapsed = now - usage.window_start
+  if elapsed >= USAGE_WINDOW_SECONDS then
+    usage.text = string.format("ReaRMG is using %.1f%% of a CPU core and %d KB of memory.", usage.busy / elapsed * 100, math.floor(collectgarbage("count") + 0.5))
+    usage.busy, usage.window_start = 0, now
+  end
+end
+
 local function frame()
   if finished then
     return
   end
+  local started = reaper.time_precise()
 
   frame_count = frame_count + 1
   if frame_count % CONTEXT_CHECK_FRAMES == 0 and rio.context_signature() ~= context_sig then
@@ -628,6 +650,7 @@ local function frame()
     tostring(err),
     tostring(selected_preset),
     tostring(key_picked),
+    show_resources and usage.text or "",
   }, "|")
   if redraw_sig ~= last_redraw_sig then
     last_redraw_sig = redraw_sig
@@ -651,6 +674,7 @@ local function frame()
     finish()
     return
   end
+  measure_usage(started)
   reaper.defer(frame)
 end
 
