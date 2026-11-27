@@ -25,7 +25,7 @@ function ok(cond, msg)
   end
 end
 
-for _, file in ipairs({ "test_core", "test_settings", "test_reaper_io" }) do
+for _, file in ipairs({ "test_core", "test_settings", "test_reaper_io", "test_dialog" }) do
   require(file)
 end
 

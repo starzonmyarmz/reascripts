@@ -1,0 +1,142 @@
+local fake = require("fake_reaper")
+
+local function fake_gfx()
+  local g = {
+    w = 880,
+    h = 760,
+    ext_retina = 0,
+    mouse_x = 0,
+    mouse_y = 0,
+    mouse_cap = 0,
+    mouse_wheel = 0,
+    x = 0,
+    y = 0,
+    clear = 0,
+    calls = {},
+    chars = {},
+    menu_choice = 0,
+    dock_state = 0,
+  }
+  local function count(name)
+    g.calls[name] = (g.calls[name] or 0) + 1
+  end
+  for _, name in ipairs({ "set", "rect", "circle", "line", "triangle", "drawstr", "update", "quit" }) do
+    g[name] = function()
+      count(name)
+    end
+  end
+  g.init = function()
+    g.ext_retina = 2
+    count("init")
+  end
+  g.setfont = function()
+    count("setfont")
+  end
+  g.measurestr = function(str)
+    return #str * 7, 14
+  end
+  g.showmenu = function()
+    count("showmenu")
+    return g.menu_choice
+  end
+  g.getchar = function()
+    return table.remove(g.chars, 1) or 0
+  end
+  g.dock = function()
+    return g.dock_state, 10, 20, 440, 380
+  end
+  return g
+end
+
+local function run_dialog(opts)
+  local r = fake.new(opts)
+  local deferred = {}
+  r.defer = function(fn)
+    deferred[#deferred + 1] = fn
+  end
+  r.atexit = function() end
+  r.GetOS = function()
+    return "macOS-arm64"
+  end
+  r.GetUserInputs = function()
+    return true, "4242"
+  end
+  _G.reaper = r
+  _G.gfx = fake_gfx()
+  for _, mod in ipairs({ "core", "settings", "reaper_io", "ui" }) do
+    package.loaded[mod] = nil
+  end
+  local script = (arg[0]:match("^(.*)/tests/run%.lua$") or ".") .. "/MIDI Editor/ReaRMG.lua"
+  dofile(script)
+  local function step(n)
+    for _ = 1, n or 1 do
+      local fn = table.remove(deferred, 1)
+      if not fn then
+        return false
+      end
+      fn()
+    end
+    return true
+  end
+  return step, gfx
+end
+
+local function click(g, x, y, step)
+  g.mouse_x, g.mouse_y = x * 2, y * 2
+  g.mouse_cap = 1
+  step()
+  g.mouse_cap = 0
+  step()
+end
+
+test("dialog draws, previews, re-rolls and applies against a fake gfx", function()
+  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+  ok(step(3), "the dialog keeps running")
+  ok(g.calls.drawstr > 0 and g.calls.circle > 0, "it draws")
+  local take = fake.state.items[1] and fake.state.items[1].take
+  ok(take and #take.notes > 0, "it previews into a new item")
+  local before = {}
+  for i, n in ipairs(take.notes) do
+    before[i] = n.sp
+  end
+
+  g.chars = { 114 }
+  step(2)
+  local changed = #take.notes ~= #before
+  for i, n in ipairs(take.notes) do
+    changed = changed or n.sp ~= before[i]
+  end
+  ok(changed, "R re-rolls the preview")
+
+  click(g, 60, 150, step)
+  g.mouse_x, g.mouse_y, g.mouse_cap = 120, 300, 1
+  step()
+  g.mouse_y = 200
+  step()
+  g.mouse_cap = 0
+  step()
+
+  g.chars = { 13 }
+  step()
+  eq(fake.state.undo[#fake.state.undo].desc, "ReaRMG: generate notes")
+  ok(not step(), "the dialog closes after Apply")
+end)
+
+test("dialog Esc restores and discards the preview item", function()
+  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+  step(2)
+  eq(#fake.state.items, 1)
+  g.chars = { 27 }
+  step()
+  eq(#fake.state.items, 0)
+  eq(#fake.state.undo, 0)
+end)
+
+test("dialog shows an error instead of crashing when there's nothing to work on", function()
+  local step, g = run_dialog({})
+  ok(step(3))
+  g.mouse_x, g.mouse_y = 600, 30
+  click(g, 300, 15, step)
+  g.chars = { -1 }
+  step()
+end)

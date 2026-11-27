@@ -254,12 +254,13 @@ function M.save_last(s)
   reaper.SetExtState(M.SECTION, "last", M.encode(s), true)
 end
 
-function M.load_dock()
-  return math.tointeger(tonumber(reaper.GetExtState(M.SECTION, "dock"))) or 0
+function M.load_window()
+  local dock, x, y = reaper.GetExtState(M.SECTION, "window"):match("^(%-?%d+),(%-?%d+),(%-?%d+)$")
+  return tonumber(dock) or 0, tonumber(x), tonumber(y)
 end
 
-function M.save_dock(id)
-  reaper.SetExtState(M.SECTION, "dock", tostring(id), true)
+function M.save_window(dock, x, y)
+  reaper.SetExtState(M.SECTION, "window", string.format("%d,%d,%d", math.floor(dock), math.floor(x), math.floor(y)), true)
 end
 
 function M.preset_names()

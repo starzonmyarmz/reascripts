@@ -12,11 +12,12 @@
 --   rhythm. Results come from a seed, so a take can be reproduced, and the
 --   preview updates live until you apply it as a single undo step.
 --
---   - ReaRMG: the dialog. Requires ReaImGui (ReaTeam Extensions).
+--   - ReaRMG: the panel, with live preview.
 --   - ReaRMG - Re-roll: runs with the last settings and a new seed.
 --   - ReaRMG - Repeat last: runs with the last settings and seed.
 --
 --   Select notes, run it, press R until you like what you hear.
+--   Needs nothing but REAPER.
 -- @provides
 --   [main=main,midi_editor] .
 --   [main=main,midi_editor] ReaRMG - Repeat last.lua
@@ -24,27 +25,17 @@
 --   lib/core.lua
 --   lib/reaper_io.lua
 --   lib/settings.lua
+--   lib/ui.lua
 
 local dir = debug.getinfo(1, "S").source:match("@?(.*[/\\])")
 package.path = dir .. "lib/?.lua;" .. package.path
 
-if not reaper.ImGui_GetBuiltinPath then
-  local msg = "The ReaRMG dialog needs ReaImGui. Install it from ReaPack (ReaTeam Extensions), restart REAPER, then run ReaRMG again.\n\nAlready installed it? Restart REAPER: extensions only load at startup."
-  if reaper.ReaPack_BrowsePackages then
-    reaper.MB(msg .. "\n\nReaPack will open on the ReaImGui package.", "ReaRMG", 0)
-    reaper.ReaPack_BrowsePackages("ReaImGui")
-  else
-    reaper.MB(msg, "ReaRMG", 0)
-  end
-  return
-end
-
-package.path = reaper.ImGui_GetBuiltinPath() .. "/?.lua;" .. package.path
-local ImGui = require("imgui")("0.10")
-
 local core = require("core")
 local settings = require("settings")
 local rio = require("reaper_io")
+local ui = require("ui")
+
+local C = ui.C
 
 local GRIDS = {
   { 0, "Editor grid" },
@@ -68,12 +59,14 @@ local MODES = {
   { "repitch", "Re-pitch" },
 }
 
-local ERROR_COLOR = 0xFF7070FF
-local WARN_COLOR = 0xE0C060FF
-local REAPER_DOCKER = ~0
+local PAD = 16
+local ROW_H = 26
+local MORE_ROW_H = 30
+local MORE_LABEL_W = 170
+local MORE_VALUE_W = 56
+local WIN_W, WIN_H = 440, 380
 local CONTEXT_CHECK_FRAMES = 15
-
-local ctx = ImGui.CreateContext("ReaRMG")
+local KEY_ESC, KEY_ENTER, KEY_R, KEY_R_UPPER = 27, 13, 114, 82
 
 local s = settings.load_last() or settings.sanitize(settings.DEFAULTS)
 rio.apply_editor_key(s)
@@ -85,10 +78,11 @@ local last_key
 local context_sig
 local frame_count = 0
 local finished = false
-local preset_name = ""
 local selected_preset
-local dock_id = settings.load_dock()
-local pending_dock = dock_id ~= 0 and dock_id or nil
+local more_open = false
+local knob_state = {}
+
+local dock, win_x, win_y = settings.load_window()
 
 local function restore_preview()
   if resolved and snap then
@@ -147,11 +141,19 @@ local function targets_valid()
   return true
 end
 
+local function save_window()
+  local d, x, y = gfx.dock(-1, 0, 0, 0, 0)
+  if d then
+    settings.save_window(d, x or 0, y or 0)
+  end
+end
+
 local function finish(apply)
   if finished then
     return
   end
   finished = true
+  save_window()
   if apply and resolved then
     restore_preview()
     rio.discard_created(resolved)
@@ -162,6 +164,7 @@ local function finish(apply)
     teardown()
     reaper.UpdateArrange()
   end
+  gfx.quit()
 end
 
 reaper.atexit(function()
@@ -172,33 +175,25 @@ local function near(a, b)
   return math.abs(a - b) < 1e-6
 end
 
-local function combo(label, list, value, width)
-  local preview_label = tostring(value)
+local function label_for(list, value)
   for _, entry in ipairs(list) do
     if entry[1] == value or (type(value) == "number" and near(entry[1], value)) then
-      preview_label = entry[2]
+      return entry[2]
     end
   end
-  if width then
-    ImGui.SetNextItemWidth(ctx, width)
-  end
-  if ImGui.BeginCombo(ctx, label, preview_label) then
-    for _, entry in ipairs(list) do
-      if ImGui.Selectable(ctx, entry[2], preview_label == entry[2]) then
-        value = entry[1]
-      end
-    end
-    ImGui.EndCombo(ctx)
-  end
-  return value
+  return tostring(value)
 end
 
-local function slider(label, key, lo, hi, fmt, tip)
-  local _, v = ImGui.SliderInt(ctx, label, s[key], lo, hi, fmt)
-  s[key] = v
-  if tip then
-    ImGui.SetItemTooltip(ctx, tip)
+local function list_menu(list, value, x, y)
+  local items = {}
+  for i, entry in ipairs(list) do
+    items[i] = { label = entry[2], checked = entry[1] == value or (type(value) == "number" and near(entry[1], value)), value = entry[1] }
   end
+  local choice = ui.menu(items, x, y)
+  if choice then
+    return choice.value
+  end
+  return value
 end
 
 local function new_seed()
@@ -211,238 +206,415 @@ local function apply_preset(values)
   s.mode = mode
 end
 
-local function draw_status()
-  if err then
-    ImGui.PushTextWrapPos(ctx, 0)
-    ImGui.TextColored(ctx, ERROR_COLOR, err)
-    ImGui.PopTextWrapPos(ctx)
+local function surprise()
+  local mode = s.mode
+  s = settings.sanitize(core.surprise(core.rng(core.new_seed(rio.entropy())), s))
+  s.mode, s.follow_key = mode, false
+  selected_preset = nil
+end
+
+local function ask(title, label, default)
+  local ok, value = reaper.GetUserInputs(title, 1, label .. ",extrawidth=120", default or "")
+  if ok then
+    return value
+  end
+end
+
+local function presets_menu(x, y)
+  local items = {}
+  for _, p in ipairs(settings.PRESETS) do
+    items[#items + 1] = { label = p.name, checked = selected_preset == p.name, preset = p.values, name = p.name }
+  end
+  local user = settings.preset_names()
+  local is_user = false
+  if #user > 0 then
+    items[#items + 1] = { separator = true }
+    for _, name in ipairs(user) do
+      is_user = is_user or name == selected_preset
+      items[#items + 1] = { label = name, checked = selected_preset == name, user = name }
+    end
+  end
+  items[#items + 1] = { separator = true }
+  items[#items + 1] = { label = "Save current settings...", action = "save" }
+  if is_user then
+    items[#items + 1] = { label = "Delete \"" .. selected_preset .. "\"", action = "delete" }
+  end
+  items[#items + 1] = { label = "Surprise me (random settings)", action = "surprise" }
+
+  local choice = ui.menu(items, x, y)
+  if not choice then
     return
   end
-  if resolved then
-    ImGui.TextDisabled(ctx, rio.describe(resolved))
-    for _, w in ipairs(resolved.warnings) do
-      ImGui.PushTextWrapPos(ctx, 0)
-      ImGui.TextColored(ctx, WARN_COLOR, w)
-      ImGui.PopTextWrapPos(ctx)
+  if choice.preset then
+    apply_preset(choice.preset)
+    selected_preset = choice.name
+  elseif choice.user then
+    local values = settings.load_preset(choice.user)
+    if values then
+      apply_preset(values)
+      selected_preset = choice.user
     end
+  elseif choice.action == "save" then
+    local name = ask("Save preset", "Name", selected_preset)
+    name = name and name:match("^%s*(.-)%s*$")
+    if name and name ~= "" then
+      settings.save_preset(name, s)
+      selected_preset = name
+    end
+  elseif choice.action == "delete" then
+    settings.delete_preset(selected_preset)
+    selected_preset = nil
+  elseif choice.action == "surprise" then
+    surprise()
   end
 end
 
-local function draw_presets()
-  local user = settings.preset_names()
-  ImGui.SetNextItemWidth(ctx, 200)
-  if ImGui.BeginCombo(ctx, "##presets", selected_preset or "Presets") then
-    for _, p in ipairs(settings.PRESETS) do
-      if ImGui.Selectable(ctx, p.name, selected_preset == p.name) then
-        apply_preset(p.values)
-        selected_preset = p.name
-      end
-    end
-    if #user > 0 then
-      ImGui.Separator(ctx)
-      for _, name in ipairs(user) do
-        if ImGui.Selectable(ctx, name .. "##user", selected_preset == name) then
-          local values = settings.load_preset(name)
-          if values then
-            apply_preset(values)
-            selected_preset = name
-          end
-        end
-      end
-    end
-    ImGui.EndCombo(ctx)
+local function draw_header(w)
+  local y = 12
+  ui.text("ReaRMG", PAD, y + 4, "title", C.accent)
+  local title_w = ui.measure("ReaRMG", "title")
+  local presets_w = 150
+  local presets_x = w - PAD - presets_w
+  local status = resolved and rio.describe(resolved) or ""
+  ui.text(ui.fit(status, "small", presets_x - PAD - title_w - 20), PAD + title_w + 10, y + 7, "small", C.dim)
+  if ui.dropdown("presets", presets_x, y, presets_w, ROW_H, selected_preset or "Presets", "Presets, saving your own, and random settings") then
+    presets_menu(presets_x, y + ROW_H)
   end
-  ImGui.SameLine(ctx)
-  if ImGui.Button(ctx, "Save...") then
-    preset_name = selected_preset or ""
-    ImGui.OpenPopup(ctx, "Save preset")
-  end
-  local is_user = false
-  for _, name in ipairs(user) do
-    if name == selected_preset then
-      is_user = true
-    end
-  end
-  if is_user then
-    ImGui.SameLine(ctx)
-    if ImGui.Button(ctx, "Delete") then
-      settings.delete_preset(selected_preset)
-      selected_preset = nil
-    end
-  end
+  y = y + ROW_H + 8
 
-  if ImGui.BeginPopupModal(ctx, "Save preset", true, ImGui.WindowFlags_AlwaysAutoResize) then
-    if ImGui.IsWindowAppearing(ctx) then
-      ImGui.SetKeyboardFocusHere(ctx)
+  local messages = {}
+  if err then
+    messages[1] = { err, C.error }
+  elseif resolved then
+    for _, m in ipairs(resolved.warnings) do
+      messages[#messages + 1] = { m, C.warn }
     end
-    local _, name = ImGui.InputText(ctx, "Name", preset_name)
-    preset_name = name
-    local trimmed = preset_name:match("^%s*(.-)%s*$")
-    local can_save = trimmed ~= ""
-    if not can_save then
-      ImGui.BeginDisabled(ctx)
-    end
-    if ImGui.Button(ctx, "Save") or (can_save and ImGui.IsKeyPressed(ctx, ImGui.Key_Enter)) then
-      settings.save_preset(trimmed, s)
-      selected_preset = trimmed
-      ImGui.CloseCurrentPopup(ctx)
-    end
-    if not can_save then
-      ImGui.EndDisabled(ctx)
-    end
-    ImGui.SameLine(ctx)
-    if ImGui.Button(ctx, "Cancel") then
-      ImGui.CloseCurrentPopup(ctx)
-    end
-    ImGui.EndPopup(ctx)
   end
+  for _, m in ipairs(messages) do
+    ui.text(ui.fit(m[1], "small", w - 2 * PAD), PAD, y, "small", m[2])
+    y = y + 18
+  end
+  return y
 end
 
-local function draw_key()
-  ImGui.SetNextItemWidth(ctx, 70)
-  if ImGui.BeginCombo(ctx, "##root", core.NOTE_NAMES[s.root + 1]) then
+local function draw_key(y)
+  local x = PAD
+  if ui.dropdown("root", x, y, 56, ROW_H, core.NOTE_NAMES[s.root + 1], "Key root") then
+    local items = {}
     for i, name in ipairs(core.NOTE_NAMES) do
-      if ImGui.Selectable(ctx, name, s.root == i - 1) then
-        s.root = i - 1
-        s.follow_key = false
-      end
+      items[i] = { label = name, checked = s.root == i - 1, value = i - 1 }
     end
-    ImGui.EndCombo(ctx)
+    local choice = ui.menu(items, x, y + ROW_H)
+    if choice then
+      s.root, s.follow_key = choice.value, false
+    end
   end
-  ImGui.SameLine(ctx)
-  ImGui.SetNextItemWidth(ctx, 170)
-  if ImGui.BeginCombo(ctx, "Key", core.scale_name(s)) then
+  x = x + 62
+  local scale_hint = s.follow_key and "Scale. Following the MIDI editor's key snap." or "Scale"
+  if ui.dropdown("scale", x, y, 160, ROW_H, core.scale_name(s), scale_hint) then
+    local items = {}
     for _, scale in ipairs(core.SCALES) do
-      if ImGui.Selectable(ctx, scale.name, s.scale == scale.id) then
-        s.scale = scale.id
-        s.follow_key = false
-      end
+      items[#items + 1] = { label = scale.name, checked = s.scale == scale.id, value = scale.id }
     end
     if core.parse_scale_string(s.scale_string) then
-      if ImGui.Selectable(ctx, "Custom (editor)", s.scale == "custom") then
-        s.scale = "custom"
+      items[#items + 1] = { label = "Custom (editor)", checked = s.scale == "custom", value = "custom" }
+    end
+    local choice = ui.menu(items, x, y + ROW_H)
+    if choice then
+      s.scale = choice.value
+      if choice.value ~= "custom" then
+        s.follow_key = false
       end
     end
-    ImGui.EndCombo(ctx)
   end
+  x = x + 176
 
-  slider("Lowest octave", "low_octave", -1, 9, "C%d")
-  slider("Highest octave", "high_octave", -1, 9, "B%d")
-  if s.low_octave > s.high_octave then
+  local _, th = ui.measure("RANGE", "label")
+  ui.text("RANGE", x, y + (ROW_H - th) / 2, "label", C.dim)
+  x = x + ui.measure("RANGE", "label") + 8
+  local octaves = {}
+  for o = -1, 9 do
+    octaves[#octaves + 1] = o
+  end
+  local function octave_menu(id, prefix, value, ox, hint)
+    if ui.dropdown(id, ox, y, 52, ROW_H, prefix .. value, hint) then
+      local items = {}
+      for _, o in ipairs(octaves) do
+        items[#items + 1] = { label = prefix .. o, checked = o == value, value = o }
+      end
+      local choice = ui.menu(items, ox, y + ROW_H)
+      if choice then
+        return choice.value
+      end
+    end
+    return value
+  end
+  s.low_octave = octave_menu("lo", "C", s.low_octave, x, "Lowest note")
+  ui.text("-", x + 55, y + 5, "regular", C.dim)
+  s.high_octave = octave_menu("hi", "B", s.high_octave, x + 64, "Highest note")
+  if s.high_octave < s.low_octave then
     s.high_octave = s.low_octave
   end
+  return y + ROW_H + 10
 end
 
-local function draw_main(mode)
+local function lengths_index(id)
+  for i, l in ipairs(core.LENGTHS) do
+    if l.id == id then
+      return i
+    end
+  end
+  return 2
+end
+
+local function motif_index(len)
+  for i, m in ipairs(MOTIFS) do
+    if near(m[1], len) then
+      return i
+    end
+  end
+  return 1
+end
+
+local function percent(v)
+  return v .. "%"
+end
+
+local function knobs_for(mode)
+  local leap = {
+    id = "leap",
+    label = "LEAP",
+    value = s.max_leap,
+    lo = 1,
+    hi = 8,
+    default = settings.DEFAULTS.max_leap,
+    hint = "Leap: the biggest jump between neighbouring notes, in scale steps",
+    format = function(v)
+      return v == 1 and "1 step" or v .. " steps"
+    end,
+    set = function(v)
+      s.max_leap = v
+    end,
+  }
   if mode == "repitch" then
-    slider("Thin out", "thin", 0, 100, "%d%%", "Mutes this share of the notes")
-  else
-    local lengths = {}
-    for i, l in ipairs(core.LENGTHS) do
-      lengths[i] = { l.id, l.name }
-    end
-    s.lengths = combo("Note lengths", lengths, s.lengths)
-    slider("Rests", "rest", 0, 95, "%d%%", "The share of steps left silent")
+    return {
+      {
+        id = "thin",
+        label = "THIN",
+        value = s.thin,
+        lo = 0,
+        hi = 100,
+        default = 0,
+        hint = "Thin: mutes this share of the notes",
+        format = percent,
+        set = function(v)
+          s.thin = v
+        end,
+      },
+      leap,
+      {
+        id = "pull",
+        label = "PULL",
+        value = s.tonal_pull,
+        lo = 0,
+        hi = 100,
+        default = settings.DEFAULTS.tonal_pull,
+        hint = "Pull: how much more often the root and fifth come up",
+        format = percent,
+        set = function(v)
+          s.tonal_pull = v
+        end,
+      },
+    }
   end
-  slider("Max leap", "max_leap", 1, 8, "%d scale steps", "The biggest jump between neighbouring notes")
-  slider("Stick to root and fifth", "tonal_pull", 0, 100, "%d%%", "How much more often the root and fifth come up")
-  if mode ~= "repitch" then
-    s.motif_len = combo("Motif", MOTIFS, s.motif_len)
-    ImGui.SetItemTooltip(ctx, "Generate a short phrase and repeat it with small changes")
-    if s.motif_len > 0 then
-      slider("Mutate", "mutate", 0, 100, "%d%%", "How much each repeat of the motif changes")
-    end
-  end
+  return {
+    {
+      id = "length",
+      label = "LENGTH",
+      value = lengths_index(s.lengths),
+      lo = 1,
+      hi = #core.LENGTHS,
+      steps = true,
+      default = lengths_index(settings.DEFAULTS.lengths),
+      hint = "Length: Short, Mixed, Long or Very long notes",
+      format = function(v)
+        return core.LENGTHS[v].name:match("^(.-) %(") or core.LENGTHS[v].name
+      end,
+      set = function(v)
+        s.lengths = core.LENGTHS[v].id
+      end,
+    },
+    {
+      id = "rests",
+      label = "RESTS",
+      value = s.rest,
+      lo = 0,
+      hi = 95,
+      default = settings.DEFAULTS.rest,
+      hint = "Rests: the share of steps left silent",
+      format = percent,
+      set = function(v)
+        s.rest = v
+      end,
+    },
+    leap,
+    {
+      id = "motif",
+      label = "MOTIF",
+      value = motif_index(s.motif_len),
+      lo = 1,
+      hi = #MOTIFS,
+      steps = true,
+      default = 1,
+      hint = "Motif: repeat a short phrase with small changes",
+      format = function(v)
+        return MOTIFS[v][2]
+      end,
+      set = function(v)
+        s.motif_len = MOTIFS[v][1]
+      end,
+    },
+  }
 end
 
-local function draw_more(mode)
-  if not ImGui.CollapsingHeader(ctx, "More") then
-    return
+local function draw_knobs(y, w, mode)
+  local knobs = knobs_for(mode)
+  local cell = (w - 2 * PAD) / #knobs
+  local h = 0
+  for i, k in ipairs(knobs) do
+    knob_state[k.id] = knob_state[k.id] or {}
+    k.state = knob_state[k.id]
+    local v, kh = ui.knob(k.id, PAD + (i - 1) * cell, y, cell, k)
+    k.set(v)
+    h = kh
   end
-  s.mode = combo("Mode", MODES, s.mode)
-  ImGui.SetItemTooltip(ctx, "Auto re-pitches selected notes in the MIDI editor and generates everywhere else")
-  local _, follow = ImGui.Checkbox(ctx, "Follow the MIDI editor's key snap", s.follow_key)
+  return y + h + 10
+end
+
+local function draw_actions(y, w)
+  if ui.button("reroll", PAD, y, 150, 40, "RE-ROLL", {
+    font = "bold",
+    bg = C.accent,
+    bg_hover = C.accent_hi,
+    bg_active = C.accent_lo,
+    color = C.on_accent,
+    radius = 7,
+    hint = "Re-roll with a new seed (R)",
+  }) then
+    new_seed()
+  end
+
+  local x = PAD + 166
+  local _, th = ui.measure("SEED", "label")
+  ui.text("SEED", x, y + (40 - th) / 2, "label", C.dim)
+  x = x + ui.measure("SEED", "label") + 8
+  if ui.button("seed", x, y + 7, 96, ROW_H, tostring(s.seed), { hint = "Click to type a seed and get a result back" }) then
+    local value = ask("ReaRMG", "Seed", tostring(s.seed))
+    local n = value and math.tointeger(tonumber(value))
+    if n then
+      s.seed = math.max(1, math.min(0x7fffffff, n))
+    end
+  end
+  return y + 40 + 14
+end
+
+local function more_slider(y, w, label, key, lo, hi, opts)
+  ui.text(label, PAD, y + 7, "regular", C.dim)
+  local sx = PAD + MORE_LABEL_W
+  local sw = w - sx - PAD - MORE_VALUE_W
+  s[key] = ui.slider("more_" .. key, sx, y + 3, sw, MORE_ROW_H - 6, s[key], lo, hi, opts)
+  local fmt = opts.format or percent
+  ui.text(fmt(s[key]), sx + sw, y + 7, "regular", C.text, "right", MORE_VALUE_W)
+  return y + MORE_ROW_H
+end
+
+local function more_menu(y, w, id, label, list, value, hint)
+  ui.text(label, PAD, y + 7, "regular", C.dim)
+  local x = PAD + MORE_LABEL_W
+  local dw = math.min(180, w - x - PAD)
+  if ui.dropdown(id, x, y + 2, dw, ROW_H, label_for(list, value), hint) then
+    value = list_menu(list, value, x, y + 2 + ROW_H)
+  end
+  return value, y + MORE_ROW_H
+end
+
+local function more_toggle(y, label, on, id, hint)
+  ui.text(label, PAD, y + 7, "regular", C.dim)
+  local v = ui.toggle(id, PAD + MORE_LABEL_W, y + 6, on, hint)
+  return v, y + MORE_ROW_H
+end
+
+local function draw_more(y)
+  local x = PAD
+  local _, th = ui.measure("More")
+  if ui.button("more", x, y, 74, ROW_H, "", { hint = "Grid, quantize, velocity and more" }) then
+    more_open = not more_open
+  end
+  local ax, ay = x + 14, y + ROW_H / 2
+  if more_open then
+    ui.triangle(ax - 4, ay - 2, ax + 4, ay - 2, ax, ay + 3, C.dim)
+  else
+    ui.triangle(ax - 2, ay - 4, ax - 2, ay + 4, ax + 3, ay, C.dim)
+  end
+  ui.text("More", x + 26, y + (ROW_H - th) / 2, "regular", C.text)
+  return y + ROW_H + 8
+end
+
+local function draw_more_rows(y, w, mode)
+  if not more_open then
+    return y
+  end
+  s.mode, y = more_menu(y, w, "mode", "Mode", MODES, s.mode, "Auto re-pitches selected notes in the MIDI editor and generates everywhere else")
+  if mode ~= "repitch" then
+    y = more_slider(y, w, "Stick to root and fifth", "tonal_pull", 0, 100, { default = settings.DEFAULTS.tonal_pull, hint = "How much more often the root and fifth come up" })
+    if s.motif_len > 0 then
+      y = more_slider(y, w, "Mutate motif", "mutate", 0, 100, { default = settings.DEFAULTS.mutate, hint = "How much each repeat of the motif changes" })
+    end
+    s.grid, y = more_menu(y, w, "grid", "Grid", GRIDS, s.grid, "Editor grid follows the MIDI editor, including swing")
+    y = more_slider(y, w, "Quantize", "quantize", 0, 100, { default = 100, hint = "100% puts notes on the grid. 0% keeps free lengths, like dotted notes off the beat." })
+    y = more_slider(y, w, "Gate", "gate", 5, 100, { default = settings.DEFAULTS.gate, hint = "How much of each step a note fills" })
+  end
+  y = more_slider(y, w, "Repeat notes", "repeat_weight", 0, 2, {
+    step = 0.1,
+    default = settings.DEFAULTS.repeat_weight,
+    hint = "How likely a note repeats the one before it",
+    format = function(v)
+      return string.format("%.1f", v)
+    end,
+  })
+  if mode ~= "repitch" or s.repitch_velocity then
+    y = more_slider(y, w, "Lowest velocity", "vel_min", 1, 127, { format = tostring, default = settings.DEFAULTS.vel_min, hint = "Velocity range for new notes" })
+    y = more_slider(y, w, "Highest velocity", "vel_max", 1, 127, { format = tostring, default = settings.DEFAULTS.vel_max, hint = "Velocity range for new notes" })
+    if s.vel_min > s.vel_max then
+      s.vel_max = s.vel_min
+    end
+  end
+  if mode == "repitch" then
+    s.repitch_velocity, y = more_toggle(y, "Re-roll velocities", s.repitch_velocity, "repitch_vel")
+  else
+    s.replace, y = more_toggle(y, "Replace notes in the range", s.replace, "replace", "Clear the notes in the range before writing")
+  end
+  local follow
+  follow, y = more_toggle(y, "Follow editor key snap", s.follow_key, "follow", "Use the MIDI editor's key and scale when key snap is on")
   if follow and not s.follow_key then
     s.follow_key = true
     rio.apply_editor_key(s)
   end
   s.follow_key = follow
-  if mode == "repitch" then
-    local _, v = ImGui.Checkbox(ctx, "Re-roll velocities", s.repitch_velocity)
-    s.repitch_velocity = v
-  else
-    s.grid = combo("Grid", GRIDS, s.grid)
-    slider("Quantize", "quantize", 0, 100, "%d%%", "100% puts notes on the grid. 0% keeps free lengths, like dotted notes off the beat.")
-    slider("Gate", "gate", 5, 100, "%d%%", "How much of each step a note fills")
-    local _, replace = ImGui.Checkbox(ctx, "Replace notes in the range", s.replace)
-    s.replace = replace
-  end
-  local _, repeat_weight = ImGui.SliderDouble(ctx, "Repeat notes", s.repeat_weight, 0, 2, "%.1f")
-  s.repeat_weight = repeat_weight
-  ImGui.SetItemTooltip(ctx, "How likely a note repeats the one before it")
-  if mode ~= "repitch" or s.repitch_velocity then
-    slider("Lowest velocity", "vel_min", 1, 127, "%d")
-    slider("Highest velocity", "vel_max", 1, 127, "%d")
-    if s.vel_min > s.vel_max then
-      s.vel_max = s.vel_min
-    end
-  end
+  return y + 4
 end
 
-local function draw_footer()
-  ImGui.Separator(ctx)
-  ImGui.SetNextItemWidth(ctx, 120)
-  local changed, seed = ImGui.InputInt(ctx, "Seed", s.seed, 0, 0)
-  if changed then
-    s.seed = math.max(1, math.min(0x7fffffff, seed))
-  end
-  ImGui.SameLine(ctx)
-  if ImGui.Button(ctx, "Re-roll (R)") then
-    new_seed()
-  end
-  ImGui.SameLine(ctx)
-  if ImGui.Button(ctx, "Surprise me") then
-    local mode = s.mode
-    s = settings.sanitize(core.surprise(core.rng(core.new_seed(rio.entropy())), s))
-    s.mode, s.follow_key = mode, false
-    selected_preset = nil
-  end
-  ImGui.SetItemTooltip(ctx, "Randomize the settings themselves, within musical bounds")
-  ImGui.Spacing(ctx)
-  local apply = false
-  if not resolved then
-    ImGui.BeginDisabled(ctx)
-  end
-  if ImGui.Button(ctx, "Apply (Enter)", 120) then
-    apply = true
-  end
-  if not resolved then
-    ImGui.EndDisabled(ctx)
-  end
-  ImGui.SameLine(ctx)
-  local cancel = ImGui.Button(ctx, "Cancel (Esc)", 120)
-  ImGui.SameLine(ctx)
-  local changed_dock, docked = ImGui.Checkbox(ctx, "Dock", dock_id < 0)
-  if changed_dock then
-    pending_dock = docked and REAPER_DOCKER or 0
-  end
-  ImGui.SetItemTooltip(ctx, "Dock the window in REAPER's docker")
+local function draw_footer(y, w)
+  local button_w = 88
+  local x = w - PAD - button_w * 2 - 8
+  local cancel = ui.button("cancel", x, y, button_w, ROW_H, "Cancel", { hint = "Put everything back (Esc)" })
+  local apply = ui.button("apply", x + button_w + 8, y, button_w, ROW_H, "Apply", {
+    font = "bold",
+    disabled = resolved == nil,
+    bg = C.frame_active,
+    hint = "Keep these notes as one undo step (Enter)",
+  })
   return apply, cancel
-end
-
-local function shortcuts()
-  if not ImGui.IsWindowFocused(ctx, ImGui.FocusedFlags_RootAndChildWindows) or ImGui.IsAnyItemActive(ctx) then
-    return false, false
-  end
-  if ImGui.IsPopupOpen(ctx, "", ImGui.PopupFlags_AnyPopupId) then
-    return false, false
-  end
-  if ImGui.IsKeyPressed(ctx, ImGui.Key_R, false) then
-    new_seed()
-  end
-  local apply = ImGui.IsKeyPressed(ctx, ImGui.Key_Enter, false) or ImGui.IsKeyPressed(ctx, ImGui.Key_KeypadEnter, false)
-  local cancel = ImGui.IsKeyPressed(ctx, ImGui.Key_Escape, false)
-  return apply and resolved ~= nil, cancel
 end
 
 local function frame()
@@ -461,31 +633,42 @@ local function frame()
     err = "The MIDI item was deleted. Select another one."
   end
 
-  if pending_dock then
-    ImGui.SetNextWindowDockID(ctx, pending_dock)
-    pending_dock = nil
+  local char = gfx.getchar()
+  if char < 0 then
+    finish(false)
+    return
   end
-  ImGui.SetNextWindowSize(ctx, 420, 520, ImGui.Cond_FirstUseEver)
-  local visible, open = ImGui.Begin(ctx, "ReaRMG", true)
-  local apply, cancel = false, false
-  if visible then
-    local current_dock = ImGui.GetWindowDockID(ctx)
-    if current_dock ~= dock_id then
-      dock_id = current_dock
-      settings.save_dock(dock_id)
-    end
-    local mode = resolved and resolved.mode or s.mode
-    draw_status()
-    draw_presets()
-    ImGui.Spacing(ctx)
-    draw_key()
-    draw_main(mode)
-    ImGui.Spacing(ctx)
-    draw_more(mode)
-    local a, c = draw_footer()
-    local ka, kc = shortcuts()
-    apply, cancel = a or ka, c or kc
-    ImGui.End(ctx)
+
+  ui.begin_frame()
+  local w = ui.width()
+  local mode = resolved and resolved.mode or s.mode
+
+  local y = draw_header(w)
+  y = draw_key(y)
+  y = draw_knobs(y, w, mode)
+  y = draw_actions(y, w)
+  local footer_y = y
+  y = draw_more(y)
+  local apply, cancel = draw_footer(footer_y, w)
+  y = draw_more_rows(y, w, mode)
+
+  ui.text(ui.fit(ui.hint or "", "small", w - 2 * PAD), PAD, y + 2, "small", C.faint)
+  local content_h = y + 24
+
+  local max_scroll = math.max(0, content_h - ui.height())
+  if ui.mouse.wheel ~= 0 and not ui.mouse.wheel_used then
+    ui.scroll = ui.scroll - ui.mouse.wheel * 30
+  end
+  ui.scroll = math.max(0, math.min(max_scroll, ui.scroll))
+  ui.end_frame()
+  gfx.update()
+
+  if char == KEY_R or char == KEY_R_UPPER then
+    new_seed()
+  elseif char == KEY_ENTER and resolved then
+    apply = true
+  elseif char == KEY_ESC then
+    cancel = true
   end
 
   s = settings.sanitize(s)
@@ -495,16 +678,18 @@ local function frame()
     last_key = key
   end
 
-  if apply then
+  if apply and resolved then
     finish(true)
     return
   end
-  if cancel or not open then
+  if cancel then
     finish(false)
     return
   end
   reaper.defer(frame)
 end
 
+gfx.ext_retina = 1
+gfx.init("ReaRMG", WIN_W, WIN_H, dock, win_x or 200, win_y or 200)
 build()
 reaper.defer(frame)

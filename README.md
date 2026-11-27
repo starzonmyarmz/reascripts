@@ -15,7 +15,8 @@ Reaper Random MIDI Generator. A REAPER script that writes random MIDI notes in a
    https://starzonmyarmz.github.io/rearmg/index.xml
    ```
 2. In Extensions → ReaPack → Browse packages, install **ReaRMG**.
-3. The dialog also needs **ReaImGui** (ReaTeam Extensions). ReaRMG offers to open it in ReaPack if it's missing.
+
+It needs nothing else: no SWS, no ReaImGui.
 
 Manual install: download the [latest release](https://github.com/starzonmyarmz/rearmg/releases/latest), copy the `MIDI Editor` folder into REAPER's `Scripts` folder, then load `ReaRMG.lua` from Actions → Load ReaScript.
 
@@ -38,11 +39,13 @@ Three actions come with it, in both the Main and MIDI Editor sections:
 
 | Action | Suggested shortcut |
 |---|---|
-| ReaRMG: the dialog | Alt+R |
-| ReaRMG - Re-roll: last settings, new seed, no dialog | Shift+Alt+R |
-| ReaRMG - Repeat last: last settings and seed, no dialog | |
+| ReaRMG: the panel | Alt+R |
+| ReaRMG - Re-roll: last settings, new seed, no panel | Shift+Alt+R |
+| ReaRMG - Repeat last: last settings and seed, no panel | |
 
-When key snap is on in the MIDI editor, ReaRMG uses its key and scale. The presets (Melody, Bassline, Arp, Sparse pad) are a good place to start, and **Surprise me** randomizes the settings themselves.
+Drag a knob up or down to turn it, and double-click it to reset. Drag the panel's title bar into REAPER's layout to dock it.
+
+When key snap is on in the MIDI editor, ReaRMG uses its key and scale. The presets (Melody, Bassline, Arp, Sparse pad) are a good place to start, and the presets menu's **Surprise me** randomizes the settings themselves.
 
 ## Develop
 

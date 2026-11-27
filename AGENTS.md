@@ -12,12 +12,13 @@ scripts/release --dry-run   # what the next release would be
 ## Layout
 
 - `MIDI Editor/`: the ReaPack package. reapack-index skips files at the repo root, so it has to live in a category folder.
-  - `ReaRMG.lua`: the ReaImGui dialog with live preview. Its header is the package's metadata (`@version`, `@changelog`, `@provides`).
-  - `ReaRMG - Re-roll.lua`, `ReaRMG - Repeat last.lua`: headless actions. They don't load ReaImGui.
+  - `ReaRMG.lua`: the panel with live preview, drawn with REAPER's built-in `gfx`. Its header is the package's metadata (`@version`, `@changelog`, `@provides`).
+  - `ReaRMG - Re-roll.lua`, `ReaRMG - Repeat last.lua`: headless actions.
+  - `lib/ui.lua`: immediate-mode widgets on `gfx` (knobs, buttons, dropdowns, sliders, toggles, native menus) with Retina scaling.
   - `lib/core.lua`: scales, the PRNG and the generators. Pure Lua, no `reaper` calls.
   - `lib/settings.lua`: defaults, presets, ExtState encoding.
   - `lib/reaper_io.lua`: picks the target from context, reads and writes takes, snapshots, undo.
-- `tests/`: `run.lua` runs every `test_*.lua`. `fake_reaper.lua` fakes the REAPER API calls `reaper_io` uses.
+- `tests/`: `run.lua` runs every `test_*.lua`. `fake_reaper.lua` fakes the REAPER API calls `reaper_io` uses, and `test_dialog.lua` runs the panel for a few frames against a fake `gfx`.
 - `scripts/`: release tooling (`release`, `version.sh`, `pre-release.sh`, `changelog-notes`, `check-changelog`) and `test`.
 
 ## Invariants and footguns
@@ -32,7 +33,9 @@ What was learned the hard way. Add to this list whenever something breaks in a w
 - Never write same-pitch overlapping notes. Generate is monophonic, and re-pitch excludes the pitches of overlapping neighbours.
 - Lib files carry `@noindex` and are listed in `@provides` without `[main]`, so they stay out of the Action List.
 - The version lives in `@version` in `ReaRMG.lua`, written by `scripts/pre-release.sh`. reapack-index makes a version from each commit that changes it, so never edit it by hand.
-- Load ReaImGui only through `require 'imgui' '0.10'`. ReaTeam rejects scripts that skip the versioned API.
+- ReaRMG depends on nothing but REAPER. Don't add ReaImGui, SWS or JS_ReaScriptAPI calls.
+- With `gfx.ext_retina`, `gfx` coordinates are physical pixels. Lay out in logical pixels and convert through `ui.lua`, never call `gfx` drawing directly from the panel.
+- `ui.menu` skips separators because it's unclear whether `gfx.showmenu` counts them in the index it returns.
 
 ## Conventions
 
