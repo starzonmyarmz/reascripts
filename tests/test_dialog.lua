@@ -55,8 +55,9 @@ local function fake_gfx()
   g.measurestr = function(str)
     return #str * 7 * g.ext_retina, 14 * g.ext_retina
   end
-  g.showmenu = function()
+  g.showmenu = function(str)
     count("showmenu")
+    g.last_menu = str
     return g.menu_choice
   end
   g.getchar = function()
@@ -194,6 +195,18 @@ test("every setting is a knob in a 3x3 grid at any width, and the seed sits abov
     ok(ui.rects.leap.y > ui.rects.length.y and ui.rects.mutate.y > ui.rects.leap.y, "three rows")
     ok(ui.rects.seed.y < ui.rects.reroll.y)
   end
+end)
+
+test("the presets menu separates Surprise me and Save, and separators don't shift the choice", function()
+  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+  step()
+  local ui = require("ui")
+  local presets = ui.rects.presets
+  g.menu_choice = 6
+  click(g, presets.x + 5, presets.y + 5, step)
+  eq(g.last_menu, "Melody|Bassline|Arp|Sparse pad||Surprise me||Save current settings...")
+  local settings = require("settings")
+  eq(settings.preset_names()[1], "4242", "item 6 is Save, not shifted by the two separators")
 end)
 
 test("a floating panel dragged too narrow snaps back to the minimum width", function()

@@ -203,11 +203,12 @@ local function presets_menu(x, y)
     end
   end
   items[#items + 1] = { separator = true }
+  items[#items + 1] = { label = "Surprise me", action = "surprise" }
+  items[#items + 1] = { separator = true }
   items[#items + 1] = { label = "Save current settings...", action = "save" }
   if is_user then
     items[#items + 1] = { label = "Delete \"" .. selected_preset .. "\"", action = "delete" }
   end
-  items[#items + 1] = { label = "Surprise me (random settings)", action = "surprise" }
 
   local choice = ui.menu(items, x, y)
   if not choice then

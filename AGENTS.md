@@ -35,7 +35,7 @@ What was learned the hard way. Add to this list whenever something breaks in a w
 - The version lives in `@version` in `ReaRMG.lua`, written by `scripts/pre-release.sh`. reapack-index makes a version from each commit that changes it, so never edit it by hand.
 - ReaRMG depends on nothing but REAPER. Don't add ReaImGui, SWS or JS_ReaScriptAPI calls.
 - With `gfx.ext_retina`, `gfx` coordinates are physical pixels. Lay out in logical pixels and convert through `ui.lua`, never call `gfx` drawing directly from the panel.
-- `ui.menu` skips separators because it's unclear whether `gfx.showmenu` counts them in the index it returns.
+- `ui.menu` maps `gfx.showmenu`'s return value assuming separators (empty fields) aren't counted, as Lokasenna's GUI library does. If a menu choice ever lands one item off, that assumption is why.
 
 ## Conventions
 

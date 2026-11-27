@@ -317,10 +317,17 @@ end
 function M.menu(items, x, y)
   local parts = {}
   for _, item in ipairs(items) do
-    if not item.separator then
+    if item.separator then
+      if #parts > 0 and parts[#parts] ~= "" then
+        parts[#parts + 1] = ""
+      end
+    else
       local label = item.label:gsub("|", "/")
       parts[#parts + 1] = (item.disabled and "#" or "") .. (item.checked and "!" or "") .. label
     end
+  end
+  if parts[#parts] == "" then
+    parts[#parts] = nil
   end
   gfx.x, gfx.y = S(x), Y(y)
   local choice = gfx.showmenu(table.concat(parts, "|"))
