@@ -327,19 +327,30 @@ local function draw_header(w)
   return y + SECTION_GAP - ROW_GAP - 4
 end
 
-local ROOT_W, SCALE_MIN_W, SCALE_MAX_W, OCTAVE_W, OCTAVE_MAX_W, TO_W, GAP = 56, 120, 260, 52, 110, 20, 6
+local ROOT_W, SCALE_MIN_W, SCALE_MAX_W, OCTAVE_W, OCTAVE_MAX_W, TO_W, GAP, LABEL_GAP = 56, 110, 240, 52, 110, 20, 6, 10
+
+local function field_label(text, x, y)
+  local _, th = ui.measure(text, "label")
+  ui.text(text, x, y + (ROW_H - th) / 2, "label", C.dim)
+end
 
 local function draw_key(y, w)
   local avail = w - 2 * PAD
-  local range_label_w = ui.measure("RANGE", "label") + 8
+  local key_label_w = ui.measure("KEY", "label") + LABEL_GAP
+  local range_label_w = ui.measure("RANGE", "label") + LABEL_GAP
   local range_w = range_label_w + OCTAVE_W * 2 + TO_W
-  local inline_scale_w = avail - ROOT_W - GAP - 16 - range_w
+  local inline_scale_w = avail - key_label_w - ROOT_W - GAP - 16 - range_w
   local inline = inline_scale_w >= SCALE_MIN_W
-  local scale_w = inline and math.min(SCALE_MAX_W, inline_scale_w) or math.max(0, avail - ROOT_W - GAP)
+  if not inline then
+    key_label_w = math.max(key_label_w, range_label_w)
+    range_label_w = key_label_w
+  end
+  local scale_w = inline and math.min(SCALE_MAX_W, inline_scale_w) or math.max(0, avail - key_label_w - ROOT_W - GAP)
   local octave_w = inline and OCTAVE_W or clamp((avail - range_label_w - TO_W) / 2, OCTAVE_W, OCTAVE_MAX_W)
 
-  local x = PAD
-  if ui.dropdown("root", x, y, ROOT_W, ROW_H, core.NOTE_NAMES[s.root + 1], "Key root") then
+  field_label("KEY", PAD, y)
+  local x = PAD + key_label_w
+  if ui.dropdown("root", x, y, ROOT_W, ROW_H, core.NOTE_NAMES[s.root + 1], "Key: root note and scale") then
     local items = {}
     for i, name in ipairs(core.NOTE_NAMES) do
       items[i] = { label = name, checked = s.root == i - 1, value = i - 1 }
@@ -350,7 +361,7 @@ local function draw_key(y, w)
     end
   end
   x = x + ROOT_W + GAP
-  local scale_hint = s.follow_key and "Scale. Following the MIDI editor's key snap." or "Scale"
+  local scale_hint = s.follow_key and "Key. Following the MIDI editor's key snap." or "Key: root note and scale"
   if ui.dropdown("scale", x, y, scale_w, ROW_H, core.scale_name(s), scale_hint) then
     local items = {}
     for _, scale in ipairs(core.SCALES) do
@@ -373,8 +384,7 @@ local function draw_key(y, w)
     x, y = PAD, y + ROW_H + ROW_GAP
   end
 
-  local _, th = ui.measure("RANGE", "label")
-  ui.text("RANGE", x, y + (ROW_H - th) / 2, "label", C.dim)
+  field_label("RANGE", x, y)
   x = x + range_label_w
   local octaves = {}
   for o = -1, 9 do
@@ -394,7 +404,8 @@ local function draw_key(y, w)
     return value
   end
   s.low_octave = octave_menu("lo", "C", s.low_octave, x, "Lowest note")
-  ui.text("to", x + octave_w, y + 6, "small", C.dim, "center", TO_W)
+  local _, to_h = ui.measure("to", "small")
+  ui.text("to", x + octave_w, y + (ROW_H - to_h) / 2, "small", C.dim, "center", TO_W)
   s.high_octave = octave_menu("hi", "B", s.high_octave, x + octave_w + TO_W, "Highest note")
   if s.high_octave < s.low_octave then
     s.high_octave = s.low_octave
