@@ -55,7 +55,6 @@ local KEY_ESC, KEY_R, KEY_R_UPPER = 27, 114, 82
 local CLOSE_SIZE = 26
 local KNOB_COLUMNS = 3
 local KNOB_MIN_R, KNOB_MAX_R = 12, 24
-local STATUS_MIN_W = 70
 local SMALL_LINE_H = 16
 local UNDO_KEYS = ui.IS_MAC and "Cmd+Z" or "Ctrl+Z"
 
@@ -244,23 +243,13 @@ end
 
 local function draw_header(w)
   local y = 18
-  local title_w, title_h = ui.measure("ReaRMG", "title")
+  local _, title_h = ui.measure("ReaRMG", "title")
   ui.text("ReaRMG", PAD, y + (ROW_H - title_h) / 2, "title", C.accent)
   local close_x = w - PAD - CLOSE_SIZE + 6
-  local status = resolved and rio.describe(resolved) or ""
-  local status_w = close_x - ROW_GAP - PAD - title_w - 10
-  local status_inline = status_w >= STATUS_MIN_W and ui.measure(status, "small") <= status_w
-  if status_inline then
-    local _, th = ui.measure(status, "small")
-    ui.text(status, PAD + title_w + 10, y + (ROW_H - th) / 2, "small", C.dim)
-  end
   if ui.close_button("close", close_x, y + (ROW_H - CLOSE_SIZE) / 2, CLOSE_SIZE, "Close and keep the notes. " .. UNDO_KEYS .. " undoes them in one step.") then
     close_requested = true
   end
   y = y + ROW_H + ROW_GAP
-  if not status_inline and status ~= "" then
-    y = y + ui.text_wrapped(status, PAD, y, w - 2 * PAD, "small", C.dim, SMALL_LINE_H)
-  end
 
   local messages = {}
   if err then

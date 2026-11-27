@@ -7,7 +7,6 @@ local M = {}
 local EPS = 1e-6
 local MIDI_SECTIONS = { [32060] = true, [32061] = true, [32062] = true }
 
-M.MODE_LABELS = { generate = "Generate", repitch = "Re-pitch" }
 
 function M.in_midi_editor()
   local _, _, section = reaper.get_action_context()
@@ -216,22 +215,6 @@ function M.context_signature()
     parts[#parts + 1] = tostring(reaper.GetSelectedMediaItem(0, i))
   end
   return table.concat(parts, "|")
-end
-
-function M.describe(resolved)
-  local n = #resolved.targets
-  local label = M.MODE_LABELS[resolved.mode] or "Generate and re-pitch"
-  if resolved.targets[1].create then
-    return label .. " into a new item"
-  end
-  if n > 1 then
-    return label .. " in " .. n .. " items"
-  end
-  local t = resolved.targets[1]
-  if t.mode == "repitch" then
-    return label .. " " .. #t.notes .. (#t.notes == 1 and " note" or " notes")
-  end
-  return label .. string.format(" over %.2f beats", t.end_qn - t.start_qn)
 end
 
 function M.ensure_item(t)
