@@ -455,7 +455,7 @@ local function knobs_for(mode)
       hi = #core.LENGTHS,
       steps = true,
       default = lengths_index(settings.DEFAULTS.lengths),
-      hint = "Length: Short (1/16 to 1/8), Medium (1/8 to 1/4), Long (1/4 to whole) or Mixed (1/16 to 1/2) notes.",
+      hint = "Length: Short, Medium, Long or Mixed notes.",
       format = function(v)
         return core.LENGTHS[v].name
       end,
