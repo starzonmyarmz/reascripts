@@ -169,16 +169,13 @@ local function arrange_target(s, take, ts_qn, warnings)
   if ts_qn and not overlaps then
     return nil
   end
+  local sel = M.read_notes(take, selected)
   local mode = s.mode
   if mode == "auto" then
-    if ts_qn then
-      mode = "generate"
-    else
-      mode = #M.read_notes(take) > 0 and "repitch" or "generate"
-    end
+    mode = #sel > 0 and "repitch" or "generate"
   end
   if mode == "repitch" then
-    local notes = M.read_notes(take, selected)
+    local notes = sel
     if #notes == 0 then
       notes = M.read_notes(take, ts_qn and within(ts_qn[1], ts_qn[2]) or nil)
     end
@@ -322,7 +319,7 @@ function M.write_target(s, t)
     for _, n in ipairs(notes) do
       local sp = reaper.MIDI_GetPPQPosFromProjQN(take, n.start_qn)
       local ep = reaper.MIDI_GetPPQPosFromProjQN(take, n.end_qn)
-      reaper.MIDI_InsertNote(take, true, false, sp, ep, 0, n.pitch, n.vel, true)
+      reaper.MIDI_InsertNote(take, false, false, sp, ep, 0, n.pitch, n.vel, true)
     end
   end
   reaper.MIDI_Sort(take)

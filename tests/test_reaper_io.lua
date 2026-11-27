@@ -118,14 +118,44 @@ test("pooled items ask first and cancel cleanly", function()
   eq(take.notes[1].pitch, 60)
 end)
 
-test("arrange view re-pitches a whole item when there's no time selection", function()
+test("arrange view re-pitches an item only when it has selected notes", function()
   local rio = load_io({})
-  local _, take = fake.add_item(0, 4, { { s = 0, e = 1, p = 1 }, { s = 1, e = 2, p = 1 } })
+  local _, take = fake.add_item(0, 4, { { s = 0, e = 1, p = 1, sel = true }, { s = 1, e = 2, p = 1, sel = true } })
   local resolved = rio.resolve(defaults())
   eq(resolved.mode, "repitch")
   eq(rio.describe(resolved), "Re-pitch 2 notes")
   rio.apply(defaults({ seed = 4 }), resolved)
   ok(take.notes[1].pitch ~= 1)
+end)
+
+local function starts(take)
+  local out = {}
+  for _, n in ipairs(take.notes) do
+    out[#out + 1] = n.sp
+  end
+  return table.concat(out, ",")
+end
+
+test("re-rolling an item keeps generating new rhythms", function()
+  for _, section in ipairs({ 0, 32060 }) do
+    local rio = load_io({ section = section })
+    local _, take = fake.add_item(0, 8, { { s = 0, e = 1, p = 60 } })
+    if section == 32060 then
+      fake.open_editor(take)
+    end
+    local seen = {}
+    for seed = 1, 4 do
+      local resolved = rio.resolve(defaults({ seed = seed }))
+      eq(resolved.mode, "generate", "section " .. section .. ", run " .. seed)
+      rio.apply(defaults({ seed = seed }), resolved)
+      seen[starts(take)] = true
+    end
+    local distinct = 0
+    for _ in pairs(seen) do
+      distinct = distinct + 1
+    end
+    ok(distinct >= 3, "rhythms should differ across re-rolls")
+  end
 end)
 
 test("settings persist through ExtState", function()

@@ -29,7 +29,7 @@ What it works on depends on where you run it:
 |---|---|
 | MIDI editor, notes selected | Re-pitches the selected notes |
 | MIDI editor, no notes selected | Generates over the time selection, or the whole item |
-| Arrange view, MIDI items selected | Generates over the time selection, or re-pitches the whole item when there's none |
+| Arrange view, MIDI items selected | Generates over the time selection, or the whole item |
 | Arrange view, a track and a time selection | Creates a MIDI item and generates into it |
 
 The Mode menu overrides this.
