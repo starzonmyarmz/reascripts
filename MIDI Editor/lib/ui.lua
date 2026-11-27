@@ -109,6 +109,15 @@ local function Y(y)
   return S(y - M.scroll)
 end
 
+function M.columns(n, avail, min_cell)
+  local fit = math.max(1, math.min(n, math.floor(avail / min_cell)))
+  if fit >= n then
+    return n
+  end
+  local rows = math.ceil(n / fit)
+  return math.ceil(n / rows)
+end
+
 function M.hit(x, y, w, h)
   local m = M.mouse
   return m.x >= x and m.x < x + w and m.y >= y and m.y < y + h

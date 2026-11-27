@@ -71,6 +71,8 @@ local WIN_W, WIN_H = 460, 400
 local CONTEXT_CHECK_FRAMES = 15
 local KEY_ESC, KEY_R, KEY_R_UPPER = 27, 114, 82
 local CLOSE_SIZE = 26
+local KNOB_MIN_CELL = 92
+local SEED_MIN_W = 90
 local UNDO_KEYS = ui.IS_MAC and "Cmd+Z" or "Ctrl+Z"
 
 local s = settings.load_last() or settings.sanitize(settings.DEFAULTS)
@@ -501,16 +503,20 @@ end
 
 local function draw_knobs(y, w, mode)
   local knobs = knobs_for(mode)
-  local cell = (w - 2 * PAD) / #knobs
-  local h = 0
+  local avail = w - 2 * PAD
+  local cols = ui.columns(#knobs, avail, KNOB_MIN_CELL)
+  local cell = avail / cols
+  local row_h = 0
   for i, k in ipairs(knobs) do
     knob_state[k.id] = knob_state[k.id] or {}
     k.state = knob_state[k.id]
-    local v, kh = ui.knob(k.id, PAD + (i - 1) * cell, y, cell, k)
+    local col, row = (i - 1) % cols, (i - 1) // cols
+    local v, kh = ui.knob(k.id, PAD + col * cell, y + row * (row_h + ROW_GAP), cell, k)
     k.set(v)
-    h = kh
+    row_h = kh
   end
-  return y + h + SECTION_GAP
+  local rows = math.ceil(#knobs / cols)
+  return y + rows * row_h + (rows - 1) * ROW_GAP + SECTION_GAP
 end
 
 local function draw_actions(y, w)
@@ -527,6 +533,10 @@ local function draw_actions(y, w)
   end
 
   local x = PAD + 160 + 20
+  local seed_label_w = ui.measure("SEED", "label") + 10
+  if w - PAD - x - seed_label_w < SEED_MIN_W then
+    x, y = PAD, y + REROLL_H + ROW_GAP
+  end
   local _, th = ui.measure("SEED", "label")
   ui.text("SEED", x, y + (REROLL_H - th) / 2, "label", C.dim)
   x = x + ui.measure("SEED", "label") + 10

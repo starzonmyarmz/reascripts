@@ -159,6 +159,22 @@ test("selecting another item keeps what was made on the first", function()
   ok(#item_b.take.notes > 0, "the second item is now previewed")
 end)
 
+test("knobs break into balanced rows when the panel is narrow", function()
+  run_dialog({})
+  local ui = require("ui")
+  eq(ui.columns(4, 400, 92), 4, "wide: one row of four")
+  eq(ui.columns(4, 300, 92), 2, "three fit, but 2x2 beats 3+1")
+  eq(ui.columns(4, 150, 92), 1)
+  eq(ui.columns(3, 250, 92), 2, "re-pitch's three knobs go 2+1")
+  eq(ui.columns(3, 400, 92), 3)
+end)
+
+test("a narrow docked panel still runs", function()
+  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+  g.w = 520
+  ok(step(3))
+end)
+
 test("right-clicking the panel docks and undocks it", function()
   local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
   step()
