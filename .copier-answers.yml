@@ -1,5 +1,5 @@
 _commit: '8710218'
-_src_path: /Users/marino/Code/project-kit
+_src_path: gh:starzonmyarmz/project-kit
 author: Daniel Marino
 description: A REAPER script that writes random MIDI notes in a scale, with a seed
     and one-key re-rolls.
