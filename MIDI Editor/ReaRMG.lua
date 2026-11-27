@@ -588,7 +588,7 @@ local function draw_more_rows(y, w, mode)
     if s.motif_len > 0 then
       y = more_slider(y, w, "Mutate motif", "mutate", 0, 100, { default = settings.DEFAULTS.mutate, hint = "How much each repeat of the motif changes" })
     end
-    y = more_slider(y, w, "Quantize", "quantize", 0, 100, { default = 100, hint = "100% puts notes on the MIDI editor's grid. 0% keeps free lengths, like dotted notes off the beat." })
+    y = more_slider(y, w, "Quantize", "quantize", 0, 100, { default = 100, hint = "100% locks notes to the MIDI editor's grid. Lower loosens the timing for a human feel." })
     y = more_slider(y, w, "Gate", "gate", 5, 100, { default = settings.DEFAULTS.gate, hint = "How much of each step a note fills" })
   else
     s.repitch_velocity, y = more_toggle(y, w, "Re-roll velocities", s.repitch_velocity, "repitch_vel", "Give re-pitched notes new velocities too")

@@ -388,13 +388,15 @@ function M.generate(s, ctx)
   for _, ev in ipairs(events) do
     if not ev.rest and ev.index then
       local raw_start = start_qn + ev.t
-      local note_start = math.max(start_qn, M.quantize(raw_start, grid, swing, strength))
+      local nudge = (rng:float() - 0.5) * grid * (1 - strength)
+      local note_start = M.quantize(raw_start, grid, swing, strength)
       local note_end = M.quantize(raw_start + ev.d, grid, swing, strength)
       if note_end - note_start < min_len then
         note_end = note_start + grid
       end
       note_end = note_start + (note_end - note_start) * gate
-      note_end = math.min(note_end, end_qn)
+      note_start = math.max(start_qn, note_start + nudge)
+      note_end = math.min(note_end + nudge, end_qn)
       local vel = velocity(rng, s)
       if note_start < end_qn - EPS and note_start > last_start + EPS and note_end - note_start >= min_len then
         local prev = notes[#notes]
