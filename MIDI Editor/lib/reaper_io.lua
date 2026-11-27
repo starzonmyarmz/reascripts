@@ -169,13 +169,9 @@ local function arrange_target(s, take, ts_qn, warnings)
   if ts_qn and not overlaps then
     return nil
   end
-  local sel = M.read_notes(take, selected)
-  local mode = s.mode
-  if mode == "auto" then
-    mode = #sel > 0 and "repitch" or "generate"
-  end
+  local mode = s.mode == "auto" and "generate" or s.mode
   if mode == "repitch" then
-    local notes = sel
+    local notes = M.read_notes(take, selected)
     if #notes == 0 then
       notes = M.read_notes(take, ts_qn and within(ts_qn[1], ts_qn[2]) or nil)
     end
