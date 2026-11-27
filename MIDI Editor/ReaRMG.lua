@@ -297,9 +297,17 @@ local function draw_header(w)
   return y
 end
 
-local function draw_key(y)
+local ROOT_W, SCALE_MIN_W, SCALE_MAX_W, OCTAVE_W, TO_W, GAP = 56, 120, 180, 52, 20, 6
+
+local function draw_key(y, w)
+  local range_label_w = ui.measure("RANGE", "label") + 8
+  local range_w = range_label_w + OCTAVE_W * 2 + TO_W
+  local inline_scale_w = w - 2 * PAD - ROOT_W - GAP - 16 - range_w
+  local inline = inline_scale_w >= SCALE_MIN_W
+  local scale_w = inline and math.min(SCALE_MAX_W, inline_scale_w) or math.min(SCALE_MAX_W, w - 2 * PAD - ROOT_W - GAP)
+
   local x = PAD
-  if ui.dropdown("root", x, y, 56, ROW_H, core.NOTE_NAMES[s.root + 1], "Key root") then
+  if ui.dropdown("root", x, y, ROOT_W, ROW_H, core.NOTE_NAMES[s.root + 1], "Key root") then
     local items = {}
     for i, name in ipairs(core.NOTE_NAMES) do
       items[i] = { label = name, checked = s.root == i - 1, value = i - 1 }
@@ -309,9 +317,9 @@ local function draw_key(y)
       s.root, s.follow_key = choice.value, false
     end
   end
-  x = x + 62
+  x = x + ROOT_W + GAP
   local scale_hint = s.follow_key and "Scale. Following the MIDI editor's key snap." or "Scale"
-  if ui.dropdown("scale", x, y, 160, ROW_H, core.scale_name(s), scale_hint) then
+  if ui.dropdown("scale", x, y, scale_w, ROW_H, core.scale_name(s), scale_hint) then
     local items = {}
     for _, scale in ipairs(core.SCALES) do
       items[#items + 1] = { label = scale.name, checked = s.scale == scale.id, value = scale.id }
@@ -327,17 +335,21 @@ local function draw_key(y)
       end
     end
   end
-  x = x + 176
+  if inline then
+    x = x + scale_w + 16
+  else
+    x, y = PAD, y + ROW_H + 8
+  end
 
   local _, th = ui.measure("RANGE", "label")
   ui.text("RANGE", x, y + (ROW_H - th) / 2, "label", C.dim)
-  x = x + ui.measure("RANGE", "label") + 8
+  x = x + range_label_w
   local octaves = {}
   for o = -1, 9 do
     octaves[#octaves + 1] = o
   end
   local function octave_menu(id, prefix, value, ox, hint)
-    if ui.dropdown(id, ox, y, 52, ROW_H, prefix .. value, hint) then
+    if ui.dropdown(id, ox, y, OCTAVE_W, ROW_H, prefix .. value, hint) then
       local items = {}
       for _, o in ipairs(octaves) do
         items[#items + 1] = { label = prefix .. o, checked = o == value, value = o }
@@ -350,8 +362,8 @@ local function draw_key(y)
     return value
   end
   s.low_octave = octave_menu("lo", "C", s.low_octave, x, "Lowest note")
-  ui.text("to", x + 52, y + 6, "small", C.dim, "center", 20)
-  s.high_octave = octave_menu("hi", "B", s.high_octave, x + 72, "Highest note")
+  ui.text("to", x + OCTAVE_W, y + 6, "small", C.dim, "center", TO_W)
+  s.high_octave = octave_menu("hi", "B", s.high_octave, x + OCTAVE_W + TO_W, "Highest note")
   if s.high_octave < s.low_octave then
     s.high_octave = s.low_octave
   end
@@ -659,7 +671,7 @@ local function frame()
   local mode = resolved and resolved.mode or s.mode
 
   local y = draw_header(w)
-  y = draw_key(y)
+  y = draw_key(y, w)
   y = draw_knobs(y, w, mode)
   y = draw_actions(y, w)
   local footer_y = y
@@ -667,7 +679,8 @@ local function frame()
   local apply, cancel = draw_footer(footer_y, w)
   y = draw_more_rows(y, w, mode)
 
-  ui.text(ui.fit(ui.hint or "Right-click the panel to dock it", "small", w - 2 * PAD), PAD, y + 2, "small", C.faint)
+  local idle_hint = gfx.dock(-1) & 1 == 1 and "Right-click the panel to undock it" or "Right-click the panel to dock it"
+  ui.text(ui.fit(ui.hint or idle_hint, "small", w - 2 * PAD), PAD, y + 2, "small", C.faint)
   local content_h = y + 24
 
   local max_scroll = math.max(0, content_h - ui.height())
