@@ -64,6 +64,8 @@ end
 local KNOB_SWEEP_START = 0.75 * math.pi
 local KNOB_SWEEP = 1.5 * math.pi
 local KNOB_DRAG_PIXELS = 160
+local KNOB_FINE_FACTOR = 5
+local SHIFT = 8
 local DOUBLE_CLICK_SECONDS = 0.35
 
 local scale = 1
@@ -110,7 +112,9 @@ function M.begin_frame()
   gfx.mouse_wheel = 0
   m.wheel_used = false
   M.hint = nil
-  gfx.clear = (M.C.panel >> 24 & 0xFF) + (M.C.panel >> 16 & 0xFF) * 256 + (M.C.panel >> 8 & 0xFF) * 65536
+  gfx.clear = -1
+  M.set(M.C.panel)
+  gfx.rect(0, 0, gfx.w, gfx.h, 1)
 end
 
 function M.end_frame()
@@ -385,7 +389,8 @@ function M.knob(id, x, y, w, k)
     k.state.drag = v
   end
   if active and m.down and k.state.drag then
-    k.state.drag = math.max(k.lo, math.min(k.hi, k.state.drag - (m.y - (k.state.last_y or m.y)) * (k.hi - k.lo) / KNOB_DRAG_PIXELS))
+    local pixels = gfx.mouse_cap & SHIFT == SHIFT and KNOB_DRAG_PIXELS * KNOB_FINE_FACTOR or KNOB_DRAG_PIXELS
+    k.state.drag = math.max(k.lo, math.min(k.hi, k.state.drag - (m.y - (k.state.last_y or m.y)) * (k.hi - k.lo) / pixels))
     v = math.floor(k.state.drag + 0.5)
   end
   k.state.last_y = m.down and m.y or nil
@@ -397,7 +402,7 @@ function M.knob(id, x, y, w, k)
     v = k.default
     k.state.drag = nil
   end
-  M.hover_hint(x, y, w, h, k.hint)
+  M.hover_hint(x, y, w, h, k.hint and k.hint .. " Shift-drag for fine control.")
 
   local cx, cy = S(x + w / 2), Y(y + dial_h / 2)
   local R = S(r)

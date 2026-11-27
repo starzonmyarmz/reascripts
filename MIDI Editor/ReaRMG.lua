@@ -37,6 +37,26 @@ local ui = require("ui")
 
 local C = ui.C
 
+local function read_version()
+  local file = io.open(dir .. "ReaRMG.lua", "r")
+  if not file then
+    return nil
+  end
+  for line in file:lines() do
+    local v = line:match("^%-%- @version%s+(%S+)")
+    if v then
+      file:close()
+      return "v" .. v
+    end
+    if not line:match("^%-%-") then
+      break
+    end
+  end
+  file:close()
+end
+
+local VERSION = read_version()
+
 local MOTIFS = {
   { 0, "Off" },
   { 4, "1 bar" },
@@ -69,6 +89,7 @@ local frame_count = 0
 local finished = false
 local selected_preset
 local close_requested = false
+local last_redraw_sig
 local knob_state = {}
 
 local dock, win_x, win_y = settings.load_window()
@@ -244,8 +265,13 @@ end
 
 local function draw_header(w)
   local y = 18
-  local _, title_h = ui.measure("ReaRMG", "title")
-  ui.text("ReaRMG", PAD, y + (ROW_H - title_h) / 2, "title", C.accent)
+  local title_w, title_h = ui.measure("ReaRMG", "title")
+  local title_y = y + (ROW_H - title_h) / 2
+  ui.text("ReaRMG", PAD, title_y, "title", C.accent)
+  if VERSION then
+    local _, version_h = ui.measure(VERSION, "small")
+    ui.text(VERSION, PAD + title_w + 8, title_y + title_h - version_h - 1, "small", C.text)
+  end
   local close_x = w - PAD - CLOSE_SIZE + 6
   if ui.close_button("close", close_x, y + (ROW_H - CLOSE_SIZE) / 2, CLOSE_SIZE, "Close and keep the notes. " .. UNDO_KEYS .. " undoes them in one step.") then
     close_requested = true
@@ -532,27 +558,7 @@ local function panel_menu()
   end
 end
 
-local function frame()
-  if finished then
-    return
-  end
-
-  frame_count = frame_count + 1
-  if frame_count % CONTEXT_CHECK_FRAMES == 0 and rio.context_signature() ~= context_sig then
-    commit()
-    build()
-  end
-  if resolved and not targets_valid() then
-    resolved, snap = nil, nil
-    err = "The MIDI item was deleted. Select another one."
-  end
-
-  local char = gfx.getchar()
-  if char < 0 then
-    finish()
-    return
-  end
-
+local function draw_panel()
   ui.begin_frame()
   local w = ui.width()
   local mode = resolved and resolved.mode or "generate"
@@ -581,6 +587,51 @@ local function frame()
 
   if ui.mouse.right_clicked then
     panel_menu()
+  end
+end
+
+local function frame()
+  if finished then
+    return
+  end
+
+  frame_count = frame_count + 1
+  if frame_count % CONTEXT_CHECK_FRAMES == 0 and rio.context_signature() ~= context_sig then
+    commit()
+    build()
+  end
+  if resolved and not targets_valid() then
+    resolved, snap = nil, nil
+    err = "The MIDI item was deleted. Select another one."
+  end
+
+  local char = gfx.getchar()
+  if char < 0 then
+    finish()
+    return
+  end
+
+  local redraw_sig = table.concat({
+    gfx.mouse_x,
+    gfx.mouse_y,
+    gfx.mouse_cap,
+    gfx.mouse_wheel,
+    gfx.w,
+    gfx.h,
+    gfx.ext_retina,
+    gfx.dock(-1),
+    char,
+    ui.scroll,
+    ui.accent,
+    settings.encode(s),
+    tostring(resolved),
+    tostring(err),
+    tostring(selected_preset),
+    tostring(key_picked),
+  }, "|")
+  if redraw_sig ~= last_redraw_sig then
+    last_redraw_sig = redraw_sig
+    draw_panel()
   end
 
   if char == KEY_R or char == KEY_R_UPPER then

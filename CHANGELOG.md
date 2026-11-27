@@ -9,6 +9,8 @@ What changed for people using ReaRMG, newest first. Code-only work stays in the 
 - Needs nothing but REAPER: no ReaImGui or SWS.
 - The panel follows what you select while it's open. Right-click it to dock it or pick an accent colour: amber, teal, coral, violet or lime.
 - Press R to re-roll with a new seed, or type a seed to get a result back.
+- Shift-drag a knob for fine control.
+- The panel uses almost no CPU while you're not touching it, so it can stay docked.
 - Presets for Melody, Bassline, Arp and Sparse pad, plus saving your own. Surprise me, in the presets menu, randomizes the settings themselves.
 - Motif mode repeats a one- or two-bar phrase with small changes.
 - Follows the MIDI editor's key snap when it's on, unless you pick a key in the panel.

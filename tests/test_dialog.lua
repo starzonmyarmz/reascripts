@@ -193,6 +193,57 @@ test("every setting is a knob in a 3x3 grid at any width, and the seed sits abov
   end
 end)
 
+test("an idle panel doesn't redraw until something changes", function()
+  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+  step(3)
+  local before = g.calls.drawstr
+  step(10)
+  eq(g.calls.drawstr, before, "no drawing while idle")
+  g.mouse_x = g.mouse_x + 10
+  step()
+  ok(g.calls.drawstr > before, "moving the mouse redraws")
+  before = g.calls.drawstr
+  g.chars = { 114 }
+  step(2)
+  ok(g.calls.drawstr > before, "re-rolling redraws")
+end)
+
+test("the version from the script header shows next to the title", function()
+  local step, g = run_dialog({})
+  local seen
+  local drawstr = g.drawstr
+  g.drawstr = function(str)
+    if str:match("^v%d") then
+      seen = str
+    end
+    drawstr(str)
+  end
+  step()
+  eq(seen, "v0.0.0")
+end)
+
+test("shift-drag turns a knob five times more finely", function()
+  local function turn(cap)
+    local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+    step()
+    local ui = require("ui")
+    local r = ui.rects.rests
+    g.mouse_x, g.mouse_y = (r.x + r.w / 2) * 2, (r.y + 20) * 2
+    g.mouse_cap = 1 | cap
+    step()
+    g.mouse_y = g.mouse_y - 40 * 2
+    step()
+    g.mouse_cap = 0
+    step()
+    g.chars = { 27 }
+    step()
+    return require("settings").load_last().rest - 15
+  end
+  local coarse, fine = turn(0), turn(8)
+  eq(coarse, 24, "40px moves Rests about a quarter of its range")
+  eq(fine, 5, "with Shift, a fifth of that")
+end)
+
 test("the presets menu separates Surprise me and Save, and separators don't shift the choice", function()
   local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
   step()
