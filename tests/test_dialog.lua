@@ -42,7 +42,10 @@ local function fake_gfx()
   g.getchar = function()
     return table.remove(g.chars, 1) or 0
   end
-  g.dock = function()
+  g.dock = function(v)
+    if v and v >= 0 then
+      g.dock_state = v
+    end
     return g.dock_state, 10, 20, 440, 380
   end
   return g
@@ -120,6 +123,22 @@ test("dialog draws, previews, re-rolls and applies against a fake gfx", function
   step()
   eq(fake.state.undo[#fake.state.undo].desc, "ReaRMG: generate notes")
   ok(not step(), "the dialog closes after Apply")
+end)
+
+test("right-clicking the panel docks and undocks it", function()
+  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+  step()
+  g.menu_choice = 1
+  g.mouse_x, g.mouse_y, g.mouse_cap = 400, 600, 2
+  step()
+  g.mouse_cap = 0
+  step()
+  eq(g.dock_state & 1, 1, "docked")
+  g.mouse_cap = 2
+  step()
+  g.mouse_cap = 0
+  step()
+  eq(g.dock_state, 0, "undocked")
 end)
 
 test("dialog Esc restores and discards the preview item", function()

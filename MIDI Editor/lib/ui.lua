@@ -46,6 +46,7 @@ local DOUBLE_CLICK_SECONDS = 0.35
 local scale = 1
 local font_scale
 local prev_down = false
+local prev_right = false
 local last_click_id, last_click_time = nil, 0
 
 M.mouse = { x = 0, y = 0, down = false, pressed = false, released = false, wheel = 0 }
@@ -79,6 +80,9 @@ function M.begin_frame()
   m.pressed = m.down and not prev_down
   m.released = prev_down and not m.down
   prev_down = m.down
+  local right = gfx.mouse_cap & 2 == 2
+  m.right_clicked = prev_right and not right
+  prev_right = right
   m.wheel = gfx.mouse_wheel / 120
   gfx.mouse_wheel = 0
   m.wheel_used = false

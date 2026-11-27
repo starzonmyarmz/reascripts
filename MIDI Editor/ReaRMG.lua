@@ -64,7 +64,7 @@ local ROW_H = 26
 local MORE_ROW_H = 30
 local MORE_LABEL_W = 170
 local MORE_VALUE_W = 56
-local WIN_W, WIN_H = 440, 380
+local WIN_W, WIN_H = 440, 330
 local CONTEXT_CHECK_FRAMES = 15
 local KEY_ESC, KEY_ENTER, KEY_R, KEY_R_UPPER = 27, 13, 114, 82
 
@@ -350,8 +350,8 @@ local function draw_key(y)
     return value
   end
   s.low_octave = octave_menu("lo", "C", s.low_octave, x, "Lowest note")
-  ui.text("-", x + 55, y + 5, "regular", C.dim)
-  s.high_octave = octave_menu("hi", "B", s.high_octave, x + 64, "Highest note")
+  ui.text("to", x + 52, y + 6, "small", C.dim, "center", 20)
+  s.high_octave = octave_menu("hi", "B", s.high_octave, x + 72, "Highest note")
   if s.high_octave < s.low_octave then
     s.high_octave = s.low_octave
   end
@@ -604,6 +604,21 @@ local function draw_more_rows(y, w, mode)
   return y + 4
 end
 
+local function panel_menu()
+  local docked = gfx.dock(-1) & 1 == 1
+  local choice = ui.menu({
+    { label = docked and "Undock panel" or "Dock panel", action = "dock" },
+  }, ui.mouse.x, ui.mouse.y)
+  if choice and choice.action == "dock" then
+    if docked then
+      gfx.dock(0)
+    else
+      local saved = settings.load_window()
+      gfx.dock(saved & 1 == 1 and saved or 1)
+    end
+  end
+end
+
 local function draw_footer(y, w)
   local button_w = 88
   local x = w - PAD - button_w * 2 - 8
@@ -652,7 +667,7 @@ local function frame()
   local apply, cancel = draw_footer(footer_y, w)
   y = draw_more_rows(y, w, mode)
 
-  ui.text(ui.fit(ui.hint or "", "small", w - 2 * PAD), PAD, y + 2, "small", C.faint)
+  ui.text(ui.fit(ui.hint or "Right-click the panel to dock it", "small", w - 2 * PAD), PAD, y + 2, "small", C.faint)
   local content_h = y + 24
 
   local max_scroll = math.max(0, content_h - ui.height())
@@ -662,6 +677,10 @@ local function frame()
   ui.scroll = math.max(0, math.min(max_scroll, ui.scroll))
   ui.end_frame()
   gfx.update()
+
+  if ui.mouse.right_clicked then
+    panel_menu()
+  end
 
   if char == KEY_R or char == KEY_R_UPPER then
     new_seed()
