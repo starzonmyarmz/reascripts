@@ -633,9 +633,11 @@ local function frame()
     return
   end
 
+  local dragging = gfx.mouse_cap & 3 ~= 0
   local redraw_sig = table.concat({
-    gfx.mouse_x,
-    gfx.mouse_y,
+    ui.hover_id(),
+    dragging and gfx.mouse_x or "",
+    dragging and gfx.mouse_y or "",
     gfx.mouse_cap,
     gfx.mouse_wheel,
     gfx.w,

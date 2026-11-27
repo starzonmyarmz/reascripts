@@ -65,6 +65,8 @@ local KNOB_SWEEP_START = 0.75 * math.pi
 local KNOB_SWEEP = 1.5 * math.pi
 local KNOB_DRAG_PIXELS = 160
 local KNOB_FINE_FACTOR = 5
+local DOT_SPACING = 0.45
+local KNOB_IMAGE = 32
 local SHIFT = 8
 local DOUBLE_CLICK_SECONDS = 0.35
 
@@ -112,9 +114,22 @@ function M.begin_frame()
   gfx.mouse_wheel = 0
   m.wheel_used = false
   M.hint = nil
+  M.rects = {}
   gfx.clear = -1
+  gfx.dest = -1
   M.set(M.C.panel)
   gfx.rect(0, 0, gfx.w, gfx.h, 1)
+end
+
+function M.hover_id()
+  local s = gfx.ext_retina and gfx.ext_retina > 0 and gfx.ext_retina or 1
+  local mx, my = gfx.mouse_x / s, gfx.mouse_y / s + M.scroll
+  for id, r in pairs(M.rects) do
+    if mx >= r.x and mx < r.x + r.w and my >= r.y and my < r.y + r.h then
+      return id
+    end
+  end
+  return ""
 end
 
 function M.end_frame()
@@ -249,7 +264,7 @@ local function arc(cx, cy, r, a0, a1, thickness, color)
     return
   end
   M.set(color)
-  local step = 1 / math.max(r, 1)
+  local step = math.max(1, thickness * DOT_SPACING) / math.max(r, 1)
   local a = a0
   while a <= a1 do
     dot(cx + math.cos(a) * r, cy + math.sin(a) * r, thickness / 2)
@@ -260,7 +275,7 @@ end
 
 local function thick_line(x1, y1, x2, y2, thickness)
   local len = math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
-  local n = math.max(1, math.floor(len))
+  local n = math.max(1, math.ceil(len / math.max(1, thickness * DOT_SPACING)))
   for i = 0, n do
     local t = i / n
     dot(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, thickness / 2)
@@ -372,6 +387,40 @@ function M.menu(items, x, y)
   end
 end
 
+local knob_cache = {}
+
+local function knob_art(R, ring)
+  local key = R .. ":" .. ring
+  if knob_cache.key == key then
+    return knob_cache.half
+  end
+  local half = math.ceil(ring + S(10))
+  local size = half * 2
+  gfx.setimgdim(KNOB_IMAGE, size, size)
+  gfx.dest = KNOB_IMAGE
+  M.set(M.C.panel)
+  gfx.rect(0, 0, size, size, 1)
+  local cx, cy = half, half
+  arc(cx, cy, ring, KNOB_SWEEP_START, KNOB_SWEEP_START + KNOB_SWEEP, S(3), M.C.knob_track)
+  M.set(M.C.knob_shadow)
+  dot(cx + S(1), cy + S(3), R + S(1))
+  M.set(M.C.knob_body)
+  dot(cx, cy, R)
+  M.set(M.C.knob_knurl)
+  for i = 0, 35 do
+    local ka = i / 36 * 2 * math.pi
+    local co, si = math.cos(ka), math.sin(ka)
+    gfx.line(cx + co * (R - S(4)), cy + si * (R - S(4)), cx + co * (R - S(0.5)), cy + si * (R - S(0.5)), 1)
+  end
+  M.set(M.C.knob_cap)
+  dot(cx, cy, R * 0.74)
+  M.set(M.C.knob_shine)
+  gfx.circle(cx, cy - S(1), R * 0.74, 0, 1)
+  gfx.dest = -1
+  knob_cache.key, knob_cache.half = key, half
+  return half
+end
+
 function M.knob_height(r)
   local _, line_h = M.measure("Ag", "label")
   return (r + 14) * 2 + line_h * 2 + 12
@@ -404,14 +453,16 @@ function M.knob(id, x, y, w, k)
   end
   M.hover_hint(x, y, w, h, k.hint and k.hint .. " Shift-drag for fine control.")
 
-  local cx, cy = S(x + w / 2), Y(y + dial_h / 2)
   local R = S(r)
+  local ring = R + S(7)
+  local half = knob_art(R, ring)
+  local left, top = round(S(x + w / 2) - half), round(Y(y + dial_h / 2) - half)
+  gfx.blit(KNOB_IMAGE, 1, 0, 0, 0, half * 2, half * 2, left, top, half * 2, half * 2)
+  local cx, cy = left + half, top + half
   local t = k.hi > k.lo and (v - k.lo) / (k.hi - k.lo) or 0
   local a = KNOB_SWEEP_START + t * KNOB_SWEEP
-  local ring = R + S(7)
   local hot = hovered or active
   local accent = k.dim and M.C.faint or (hot and M.C.accent_hi or M.C.accent)
-  arc(cx, cy, ring, KNOB_SWEEP_START, KNOB_SWEEP_START + KNOB_SWEEP, S(3), M.C.knob_track)
   arc(cx, cy, ring, KNOB_SWEEP_START, a, S(3), accent)
   if k.steps then
     local steps = k.hi - k.lo + 1
@@ -422,20 +473,6 @@ function M.knob(id, x, y, w, k)
       dot(cx + math.cos(sa) * (ring + S(6)), cy + math.sin(sa) * (ring + S(6)), S(2))
     end
   end
-  M.set(M.C.knob_shadow)
-  dot(cx + S(1), cy + S(3), R + S(1))
-  M.set(M.C.knob_body)
-  dot(cx, cy, R)
-  M.set(M.C.knob_knurl)
-  for i = 0, 35 do
-    local ka = i / 36 * 2 * math.pi
-    local co, si = math.cos(ka), math.sin(ka)
-    gfx.line(cx + co * (R - S(4)), cy + si * (R - S(4)), cx + co * (R - S(0.5)), cy + si * (R - S(0.5)), 1)
-  end
-  M.set(M.C.knob_cap)
-  dot(cx, cy, R * 0.74)
-  M.set(M.C.knob_shine)
-  gfx.circle(cx, cy - S(1), R * 0.74, 0, 1)
   M.set(M.C.knob_pointer)
   local co, si = math.cos(a), math.sin(a)
   thick_line(cx + co * R * 0.22, cy + si * R * 0.22, cx + co * R * 0.66, cy + si * R * 0.66, S(2.5))

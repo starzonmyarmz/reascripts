@@ -20,7 +20,7 @@ local function fake_gfx()
   local function count(name)
     g.calls[name] = (g.calls[name] or 0) + 1
   end
-  for _, name in ipairs({ "set", "line", "triangle", "update", "quit" }) do
+  for _, name in ipairs({ "set", "line", "triangle", "update", "quit", "setimgdim", "blit" }) do
     g[name] = function()
       count(name)
     end
@@ -196,16 +196,34 @@ end)
 test("an idle panel doesn't redraw until something changes", function()
   local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
   step(3)
+  local ui = require("ui")
+  local rests, gate = ui.rects.rests, ui.rects.gate
+  g.mouse_x, g.mouse_y = (rests.x + 10) * 2, (rests.y + 10) * 2
+  step()
   local before = g.calls.drawstr
   step(10)
   eq(g.calls.drawstr, before, "no drawing while idle")
   g.mouse_x = g.mouse_x + 10
   step()
-  ok(g.calls.drawstr > before, "moving the mouse redraws")
+  eq(g.calls.drawstr, before, "moving within the same knob doesn't redraw")
+  g.mouse_x, g.mouse_y = (gate.x + 10) * 2, (gate.y + 10) * 2
+  step()
+  ok(g.calls.drawstr > before, "moving onto another knob redraws")
   before = g.calls.drawstr
   g.chars = { 114 }
   step(2)
   ok(g.calls.drawstr > before, "re-rolling redraws")
+end)
+
+test("a full redraw stays cheap", function()
+  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+  step(3)
+  local circles = g.calls.circle
+  g.chars = { 114 }
+  step()
+  local per_redraw = g.calls.circle - circles
+  ok(per_redraw > 0, "it redrew")
+  ok(per_redraw < 1200, "circles per redraw: " .. per_redraw)
 end)
 
 test("the version from the script header shows next to the title", function()
