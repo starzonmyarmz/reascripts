@@ -1,15 +1,8 @@
 -- @description ReaRMG: random MIDI generator
 -- @author Daniel Marino
--- @version 0.2.0
+-- @version 0.2.1
 -- @changelog
---   - The panel no longer has Motif and Mutate knobs, so every phrase is generated fresh rather than repeated.
---   - The Quantize knob is gone: notes always land on the MIDI editor's grid and swing. For a looser feel, run REAPER's Humanize notes on the result. Existing seeds give different notes than before.
---   - The floating panel drops its own title and close button, since the window's title bar already has them. The version now shows in the window title. Docked, the panel keeps both.
---   - The Velocity knob is now Dynamics, and it shows the velocity range you'll get, from Even to 1–127, so loud and soft notes are clearly different at the top. Lower settings narrow the range toward each note's usual level.
---   - A selected MIDI item now gets the notes even when the time selection is somewhere else. Before, a newly drawn item was skipped in favor of the time selection.
---   - Generating over a time selection on a track again, from the panel or Re-roll, now rewrites the MIDI item already there instead of stacking a new item on top of it, which showed up as overlapping and grayed-out notes.
---   - Space plays and stops the project while the panel has focus, so you can audition re-rolls without clicking back into REAPER.
---   - Gate reads Legato when notes fill their whole step. Turn it one step further to Mixed, and each note gets a short, normal or held length for more phrased lines. Both stops take a wider slice of the knob's travel, so they're easy to land on.
+--   - The panel uses less CPU while it's open and idle.
 --
 -- @link https://github.com/starzonmyarmz/rearmg
 -- @about

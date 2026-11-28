@@ -4,6 +4,8 @@ What changed for people using ReaRMG, newest first. Code-only work stays in the 
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-28
+
 - The panel uses less CPU while it's open and idle.
 
 ## [0.2.0] - 2026-11-28
