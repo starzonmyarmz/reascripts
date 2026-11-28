@@ -52,11 +52,9 @@ end
 
 function M.apply_editor_key(s)
   local key = M.editor_key()
-  if not key then
-    return s, false
+  if key then
+    s.root, s.scale, s.scale_string = key.root, key.scale, key.scale_string
   end
-  s.root, s.scale, s.scale_string = key.root, key.scale, key.scale_string
-  return s, true
 end
 
 local function time_selection()
@@ -90,14 +88,13 @@ function M.read_notes(take, filter)
   local notes = {}
   local _, count = reaper.MIDI_CountEvts(take)
   for i = 0, count - 1 do
-    local _, sel, muted, sp, ep, chan, pitch, vel = reaper.MIDI_GetNote(take, i)
+    local _, sel, muted, sp, ep, _, pitch, vel = reaper.MIDI_GetNote(take, i)
     local note = {
       idx = i,
       sel = sel,
       muted = muted,
       start_qn = reaper.MIDI_GetProjQNFromPPQPos(take, sp),
       end_qn = reaper.MIDI_GetProjQNFromPPQPos(take, ep),
-      chan = chan,
       pitch = pitch,
       vel = vel,
     }
@@ -267,11 +264,6 @@ function M.discard_created(resolved)
   end
 end
 
-function M.grid_ctx(take)
-  local grid, swing = reaper.MIDI_GetGrid(take)
-  return grid, swing
-end
-
 local function delete_range(take, lo, hi)
   local _, count = reaper.MIDI_CountEvts(take)
   for i = count - 1, 0, -1 do
@@ -293,7 +285,7 @@ function M.write_target(s, t)
       reaper.MIDI_SetNote(take, c.idx, nil, c.muted, nil, nil, nil, c.pitch, c.vel, true)
     end
   else
-    local grid, swing = M.grid_ctx(take)
+    local grid, swing = reaper.MIDI_GetGrid(take)
     local notes = core.generate(s, { start_qn = t.start_qn, end_qn = t.end_qn, grid = grid, swing = swing })
     delete_range(take, t.start_qn, t.end_qn)
     reaper.MIDI_SelectAll(take, false)
@@ -316,7 +308,7 @@ function M.write_all(s, resolved)
 end
 
 function M.snapshot(resolved)
-  local snap = { restored = false, takes = {} }
+  local snap = { takes = {} }
   for _, t in ipairs(resolved.targets) do
     if t.take then
       local _, buf = reaper.MIDI_GetAllEvts(t.take)

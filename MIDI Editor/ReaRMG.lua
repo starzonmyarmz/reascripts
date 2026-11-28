@@ -522,7 +522,7 @@ local function draw_seed(y, w)
     local value = ask("ReaRMG", "Seed", tostring(s.seed))
     local n = value and math.tointeger(tonumber(value))
     if n then
-      s.seed = math.max(1, math.min(0x7fffffff, n))
+      s.seed = n
     end
   end
   return y + ROW_H + ROW_GAP + 4

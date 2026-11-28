@@ -11,7 +11,6 @@ M.FONTS = {
   regular = { 1, 14, 0 },
   small = { 2, 13, 0 },
   label = { 3, 12, BOLD },
-  bold = { 4, 14, BOLD },
   title = { 5, 18, BOLD },
   button = { 6, 16, BOLD },
 }
@@ -24,7 +23,6 @@ M.C = {
   border = 0x30333AFF,
   text = 0xE8E6E1FF,
   dim = 0xA3A7AFFF,
-  faint = 0x5A5E66FF,
   accent = 0xF2A33AFF,
   accent_hi = 0xFFBD5CFF,
   accent_lo = 0xC98221FF,
@@ -195,11 +193,6 @@ function M.rrect(x, y, w, h, r, color)
   gfx.circle(right, bottom, sr, 1, 1)
 end
 
-function M.triangle(x1, y1, x2, y2, x3, y3, color)
-  M.set(color)
-  gfx.triangle(S(x1), Y(y1), S(x2), Y(y2), S(x3), Y(y3))
-end
-
 function M.measure(str, font)
   use_font(font or "regular")
   local w, h = gfx.measurestr(str)
@@ -297,13 +290,10 @@ function M.button(id, x, y, w, h, label, opts)
   elseif hovered then
     bg = opts.bg_hover or M.C.frame_hi
   end
-  if opts.disabled then
-    bg, clicked = M.C.frame, false
-  end
   M.rrect(x, y, w, h, opts.radius or 5, bg)
   local font = opts.font or "regular"
   local tw, th = M.measure(label, font)
-  local color = opts.disabled and M.C.faint or opts.color or M.C.text
+  local color = opts.color or M.C.text
   if opts.icon == "dice" then
     local size, gap = 16, 9
     local ix = x + (w - size - gap - tw) / 2
@@ -363,7 +353,7 @@ function M.menu(items, x, y)
       end
     else
       local label = item.label:gsub("|", "/")
-      parts[#parts + 1] = (item.disabled and "#" or "") .. (item.checked and "!" or "") .. label
+      parts[#parts + 1] = (item.checked and "!" or "") .. label
     end
   end
   if parts[#parts] == "" then
