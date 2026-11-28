@@ -266,7 +266,7 @@ local function clamp(v, lo, hi)
   return math.max(lo, math.min(hi, v))
 end
 
-local function draw_header(w)
+local function draw_title_bar(w)
   local y = 18
   local title_w, title_h = ui.measure("ReaRMG", "title")
   local title_y = y + (ROW_H - title_h) / 2
@@ -279,7 +279,11 @@ local function draw_header(w)
   if ui.close_button("close", close_x, y + (ROW_H - CLOSE_SIZE) / 2, CLOSE_SIZE, "Close and keep the notes. " .. UNDO_KEYS .. " undoes them in one step.") then
     close_requested = true
   end
-  y = y + ROW_H + ROW_GAP
+  return y + ROW_H + ROW_GAP
+end
+
+local function draw_header(w)
+  local y = gfx.dock(-1) & 1 == 1 and draw_title_bar(w) or PAD
 
   local messages = {}
   if err then
@@ -652,6 +656,6 @@ local function frame()
 end
 
 gfx.ext_retina = 1
-gfx.init("ReaRMG", WIN_W, WIN_H, dock, win_x or 200, win_y or 200)
+gfx.init(VERSION and "ReaRMG " .. VERSION or "ReaRMG", WIN_W, WIN_H, dock, win_x or 200, win_y or 200)
 build()
 reaper.defer(frame)

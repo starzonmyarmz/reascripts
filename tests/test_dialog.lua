@@ -41,7 +41,8 @@ local function fake_gfx()
     count("drawstr")
     extend(g.x + #str * 7 * g.ext_retina)
   end
-  g.init = function()
+  g.init = function(title)
+    g.title = title
     g.ext_retina = 2
     count("init")
   end
@@ -144,8 +145,9 @@ test("dialog draws, previews, re-rolls and applies against a fake gfx", function
   ok(not step(), "the panel closes on Esc")
 end)
 
-test("the close button keeps the notes as one undo step", function()
+test("the docked panel's close button keeps the notes as one undo step", function()
   local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+  g.dock_state = 1
   step(2)
   click(g, g.w / 2 - 22 - 26 + 6 + 13, 18 + 14, step)
   eq(#fake.state.undo, 1)
@@ -226,23 +228,41 @@ test("a full redraw stays cheap", function()
   ok(per_redraw < 1200, "circles per redraw: " .. per_redraw)
 end)
 
-test("the version from the script header shows next to the title", function()
-  local step, g = run_dialog({})
-  local seen
-  local drawstr = g.drawstr
-  g.drawstr = function(str)
-    if str:match("^v%d") then
-      seen = str
-    end
-    drawstr(str)
-  end
-  step()
+local function script_version()
   local script = (arg[0]:match("^(.*)/tests/run%.lua$") or ".") .. "/MIDI Editor/ReaRMG.lua"
   local file = assert(io.open(script))
   local version = file:read("a"):match("%-%- @version (%S+)")
   file:close()
   ok(version, "the header has a version")
-  eq(seen, "v" .. version)
+  return version
+end
+
+local function drawn_strings(g)
+  local seen = {}
+  local drawstr = g.drawstr
+  g.drawstr = function(str)
+    seen[str] = true
+    drawstr(str)
+  end
+  return seen
+end
+
+test("docked, the version from the script header shows next to the title", function()
+  local step, g = run_dialog({})
+  g.dock_state = 1
+  local seen = drawn_strings(g)
+  step()
+  ok(seen.ReaRMG, "the title is drawn")
+  ok(seen["v" .. script_version()], "the version is drawn")
+end)
+
+test("floating, the window's own title bar carries the name and version instead of the panel", function()
+  local step, g = run_dialog({})
+  local seen = drawn_strings(g)
+  step()
+  eq(g.title, "ReaRMG v" .. script_version())
+  ok(not seen.ReaRMG, "no title in the panel")
+  eq(require("ui").rects.close, nil, "no close button")
 end)
 
 test("shift-drag turns a knob five times more finely", function()
