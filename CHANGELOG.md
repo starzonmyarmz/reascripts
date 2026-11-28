@@ -7,6 +7,7 @@ What changed for people using ReaRMG, newest first. Code-only work stays in the 
 - The panel no longer has Motif and Mutate knobs, so every phrase is generated fresh rather than repeated.
 - The Quantize knob is gone: notes always land on the MIDI editor's grid and swing. For a looser feel, run REAPER's Humanize notes on the result. Existing seeds give different notes than before.
 - The floating panel drops its own title and close button, since the window's title bar already has them. The version now shows in the window title. Docked, the panel keeps both.
+- A selected MIDI item now gets the notes even when the time selection is somewhere else. Before, a newly drawn item was skipped in favor of the time selection.
 
 ## [0.1.0] - 2026-11-27
 

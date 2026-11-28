@@ -156,13 +156,19 @@ function M.resolve()
     end
     targets[1] = target
   else
+    local takes = {}
     for i = 0, reaper.CountSelectedMediaItems(0) - 1 do
       local take = reaper.GetActiveTake(reaper.GetSelectedMediaItem(0, i))
       if take and reaper.TakeIsMIDI(take) then
-        local target = arrange_target(take, ts_qn, warnings)
-        if target then
-          targets[#targets + 1] = target
-        end
+        takes[#takes + 1] = take
+      end
+    end
+    for _, take in ipairs(takes) do
+      targets[#targets + 1] = arrange_target(take, ts_qn, warnings)
+    end
+    if #targets == 0 then
+      for _, take in ipairs(takes) do
+        targets[#targets + 1] = arrange_target(take, nil, warnings)
       end
     end
     if #targets == 0 then
@@ -170,7 +176,7 @@ function M.resolve()
       if ts and track then
         targets[1] = { create = { track = track, ts = ts, te = te }, mode = "generate", start_qn = ts_qn[1], end_qn = ts_qn[2] }
       elseif reaper.CountSelectedMediaItems(0) > 0 then
-        return nil, "Nothing to work on: the selected items aren't MIDI, or sit outside the time selection."
+        return nil, "Nothing to work on: the selected items aren't MIDI."
       else
         return nil, "Select a MIDI item, open one in the MIDI editor, or select a track and make a time selection."
       end

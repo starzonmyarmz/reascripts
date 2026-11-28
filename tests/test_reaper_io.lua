@@ -21,6 +21,18 @@ test("arrange view with a track and time selection but no item creates one", fun
   eq(fake.state.undo[1].desc, "ReaRMG: generate notes")
 end)
 
+test("a selected item outside the time selection gets the notes, not the item under it", function()
+  local rio = load_io({ ts = { 0, 8 }, track = "track" })
+  local _, old = fake.add_item(0, 8, {}, { selected = false })
+  local _, new = fake.add_item(16, 4, {})
+  ok(rio.run_headless(defaults({ seed = 2 })))
+  eq(#old.notes, 0, "the old item is left alone")
+  ok(#new.notes > 0, "the new item is filled")
+  for _, n in ipairs(new.notes) do
+    ok(n.sp >= 0 and n.ep <= 4 * 960 + 1e-6, "notes span the whole new item")
+  end
+end)
+
 test("nothing selected fails with a message, not a Lua error", function()
   local rio = load_io({})
   ok(not rio.run_headless(defaults()))
