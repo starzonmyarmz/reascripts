@@ -426,6 +426,33 @@ function M.knob_height(r)
   return (r + 14) * 2 + line_h * 2 + 12
 end
 
+local function travel_width(k, v)
+  return k.wide and k.wide[v] or 1
+end
+
+local function to_travel(k, v)
+  local t = 0
+  for u = k.lo, v - 1 do
+    t = t + travel_width(k, u)
+  end
+  return t + travel_width(k, v) / 2
+end
+
+local function travel_total(k)
+  return to_travel(k, k.hi) + travel_width(k, k.hi) / 2
+end
+
+local function from_travel(k, t)
+  local acc = 0
+  for u = k.lo, k.hi do
+    acc = acc + travel_width(k, u)
+    if t < acc then
+      return u
+    end
+  end
+  return k.hi
+end
+
 function M.knob(id, x, y, w, k)
   local r = k.radius or 22
   local dial_h = (r + 14) * 2
@@ -434,13 +461,14 @@ function M.knob(id, x, y, w, k)
   local hovered, active, _, double = press(id, x, y, w, h)
   local m = M.mouse
   local v = k.value
+  local total = travel_total(k)
   if active and m.pressed then
-    k.state.drag = v
+    k.state.drag = to_travel(k, v)
   end
   if active and m.down and k.state.drag then
     local pixels = gfx.mouse_cap & SHIFT == SHIFT and KNOB_DRAG_PIXELS * KNOB_FINE_FACTOR or KNOB_DRAG_PIXELS
-    k.state.drag = math.max(k.lo, math.min(k.hi, k.state.drag - (m.y - (k.state.last_y or m.y)) * (k.hi - k.lo) / pixels))
-    v = math.floor(k.state.drag + 0.5)
+    k.state.drag = math.max(0, math.min(total, k.state.drag - (m.y - (k.state.last_y or m.y)) * total / pixels))
+    v = from_travel(k, k.state.drag)
   end
   k.state.last_y = m.down and m.y or nil
   if hovered and m.wheel ~= 0 then
@@ -459,19 +487,27 @@ function M.knob(id, x, y, w, k)
   local left, top = round(S(x + w / 2) - half), round(Y(y + dial_h / 2) - half)
   gfx.blit(KNOB_IMAGE, 1, 0, 0, 0, half * 2, half * 2, left, top, half * 2, half * 2)
   local cx, cy = left + half, top + half
-  local t = k.hi > k.lo and (v - k.lo) / (k.hi - k.lo) or 0
+  local sweep = total - (travel_width(k, k.lo) + travel_width(k, k.hi)) / 2
+  local function sweep_at(u)
+    return sweep > 0 and (to_travel(k, u) - travel_width(k, k.lo) / 2) / sweep or 0
+  end
+  local t = sweep_at(v)
   local a = KNOB_SWEEP_START + t * KNOB_SWEEP
   local hot = hovered or active
   local accent = hot and M.C.accent_hi or M.C.accent
   arc(cx, cy, ring, KNOB_SWEEP_START, a, S(3), accent)
+  local dots = k.dots
   if k.steps then
-    local steps = k.hi - k.lo + 1
-    for i = 0, steps - 1 do
-      local st = steps > 1 and i / (steps - 1) or 0
-      local sa = KNOB_SWEEP_START + st * KNOB_SWEEP
-      M.set(st <= t + 1e-6 and accent or M.C.knob_track)
-      dot(cx + math.cos(sa) * (ring + S(6)), cy + math.sin(sa) * (ring + S(6)), S(2))
+    dots = {}
+    for u = k.lo, k.hi do
+      dots[#dots + 1] = u
     end
+  end
+  for _, u in ipairs(dots or {}) do
+    local st = sweep_at(u)
+    local sa = KNOB_SWEEP_START + st * KNOB_SWEEP
+    M.set(st <= t + 1e-6 and accent or M.C.knob_track)
+    dot(cx + math.cos(sa) * (ring + S(6)), cy + math.sin(sa) * (ring + S(6)), S(2))
   end
   M.set(M.C.knob_pointer)
   local co, si = math.cos(a), math.sin(a)
