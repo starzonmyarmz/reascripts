@@ -250,7 +250,7 @@ function M.fit(str, font, w)
     return str
   end
   while #str > 1 and M.measure(str .. "...", font) > w do
-    str = str:sub(1, -2)
+    str = str:gsub("[%z\1-\127\194-\244][\128-\191]*$", "")
   end
   return str .. "..."
 end
