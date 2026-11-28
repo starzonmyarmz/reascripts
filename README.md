@@ -2,7 +2,7 @@
 
 Reaper Random MIDI Generator. A REAPER script that writes random MIDI notes in a scale, with a seed and one-key re-rolls.
 
-<img src="docs/screenshot.jpg" alt="The ReaRMG panel: preset, key and range fields, nine knobs for length, rests, gate, leap, pull, motif, mutate, quantize and velocity, a seed field and a Re-roll button" width="400">
+<img src="docs/screenshot.jpg" alt="The ReaRMG panel: preset, key and range fields, six knobs for length, rests, gate, leap, pull and dynamics, a seed field and a Re-roll button" width="400">
 
 - **Generate** notes in a key over a time selection, as a singable line rather than random jumps.
 - **Re-pitch** selected notes into a key and keep their rhythm.
