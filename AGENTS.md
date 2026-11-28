@@ -27,7 +27,7 @@ What was learned the hard way. Add to this list whenever something breaks in a w
 
 - Tags are always `v` + the exact version. A tag without the `v` never triggers the release workflow.
 - REAPER runs Lua 5.4. Test with 5.4; Homebrew's `lua` is newer.
-- Seeds must give the same notes everywhere, so randomness only comes from `core.rng`, never `math.random`. The golden values in `tests/test_core.lua` guard this. Changing the order generators draw numbers in changes every saved seed's result.
+- Seeds must give the same notes everywhere, so randomness only comes from `core.rng`, never `math.random`. The golden values in `tests/test_core.lua` guard this. Changing the order generators draw numbers in changes every saved seed's result. That includes draws that look wasted: `core.generate` draws a velocity even for notes it then skips.
 - Work in project QN, never seconds, so tempo changes stay on the grid.
 - Every write restores the snapshot first. Re-pitch uses note indices read from the untouched take, and they're only valid against that state.
 - Never write same-pitch overlapping notes. Generate is monophonic, and re-pitch excludes the pitches of overlapping neighbors.
