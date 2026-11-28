@@ -7,6 +7,7 @@ What changed for people using ReaRMG, newest first. Code-only work stays in the 
 - The panel no longer has Motif and Mutate knobs, so every phrase is generated fresh rather than repeated.
 - The Quantize knob is gone: notes always land on the MIDI editor's grid and swing. For a looser feel, run REAPER's Humanize notes on the result. Existing seeds give different notes than before.
 - The floating panel drops its own title and close button, since the window's title bar already has them. The version now shows in the window title. Docked, the panel keeps both.
+- The Velocity knob is now Dynamics, and it shows the velocity range you'll get, from Even to 1–127, so loud and soft notes are clearly different at the top. Lower settings narrow the range toward each note's usual level.
 - A selected MIDI item now gets the notes even when the time selection is somewhere else. Before, a newly drawn item was skipped in favor of the time selection.
 - Generating over a time selection on a track again, from the panel or Re-roll, now rewrites the MIDI item already there instead of stacking a new item on top of it, which showed up as overlapping and grayed-out notes.
 - Space plays and stops the project while the panel has focus, so you can audition re-rolls without clicking back into REAPER.

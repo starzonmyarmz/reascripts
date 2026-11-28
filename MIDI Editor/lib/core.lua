@@ -47,7 +47,7 @@ local MASK = 0xffffffff
 local EPS = 1e-9
 local REPEAT_WEIGHT = 0.4
 local BASE_VELOCITY = 96
-local MAX_VELOCITY_SPREAD = 40
+M.BASE_VELOCITY = BASE_VELOCITY
 
 local function fmix32(h)
   h = h & MASK
@@ -279,9 +279,14 @@ local function clamp(v, lo, hi)
   return math.max(lo, math.min(hi, v))
 end
 
+function M.velocity_range(variation, base)
+  local amount = clamp(variation, 0, 100) / 100
+  return base - amount * (base - 1), base + amount * (127 - base)
+end
+
 local function velocity(rng, s, base)
-  local spread = clamp(s.vel_variation, 0, 100) / 100 * MAX_VELOCITY_SPREAD
-  return clamp(math.floor(base + (rng:float() * 2 - 1) * spread + 0.5), 1, 127)
+  local lo, hi = M.velocity_range(s.vel_variation, base)
+  return clamp(math.floor(lo + rng:float() * (hi - lo) + 0.5), 1, 127)
 end
 
 local function length_choices(s)

@@ -428,3 +428,11 @@ test("dialog shows an error instead of crashing when there's nothing to work on"
   g.chars = { -1 }
   step()
 end)
+
+test("Dynamics reads as the velocity range it produces", function()
+  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+  local seen = drawn_strings(g)
+  step(2)
+  ok(seen.Dynamics, "Velocity is labeled Dynamics")
+  ok(seen["68–105"], "30% shows the range it produces")
+end)

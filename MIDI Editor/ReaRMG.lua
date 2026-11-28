@@ -415,6 +415,12 @@ local function percent_knob(id, label, key, lo, hi, hint)
   }
 end
 
+local function dynamics_knob(hint, format)
+  local knob = percent_knob("velocity", "Dynamics", "vel_variation", 0, 100, hint)
+  knob.format = format
+  return knob
+end
+
 local function knobs_for(mode)
   local leap = {
     id = "leap",
@@ -437,7 +443,9 @@ local function knobs_for(mode)
       percent_knob("thin", "Thin", "thin", 0, 100, "Thin: mutes this share of the notes."),
       leap,
       pull,
-      percent_knob("velocity", "Velocity", "vel_variation", 0, 100, "Velocity: how much each note's velocity changes. 0% keeps them as they are."),
+      dynamics_knob("Dynamics: how far each note's velocity can move from where it is. Even keeps them as they are.", function(v)
+        return v == 0 and "Even" or percent(v)
+      end),
     }
   end
   return {
@@ -461,7 +469,13 @@ local function knobs_for(mode)
     percent_knob("gate", "Gate", "gate", 5, 100, "Gate: how much of each step a note fills."),
     leap,
     pull,
-    percent_knob("velocity", "Velocity", "vel_variation", 0, 100, "Velocity: how much velocities vary from note to note. 0% plays every note at the same level."),
+    dynamics_knob("Dynamics: the range of velocities the notes can get. Even plays every note at the same level.", function(v)
+      if v == 0 then
+        return "Even"
+      end
+      local lo, hi = core.velocity_range(v, core.BASE_VELOCITY)
+      return string.format("%d–%d", math.floor(lo + 0.5), math.floor(hi + 0.5))
+    end),
   }
 end
 

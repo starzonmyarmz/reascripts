@@ -190,7 +190,7 @@ test("repitch keeps rhythm, stays in key and is reproducible", function()
   end
 end)
 
-test("velocity variation spreads velocities around the base without reshuffling notes", function()
+test("velocity variation spreads velocities across the full range without reshuffling notes", function()
   local function run(variation)
     local s = defaults({ seed = 3, vel_variation = variation })
     return core.generate(s, { start_qn = 0, end_qn = 32, grid = 0.25, swing = 0 })
@@ -203,8 +203,19 @@ test("velocity variation spreads velocities around the base without reshuffling 
     eq(n.pitch, wide[i].pitch)
     lo, hi = math.min(lo, wide[i].vel), math.max(hi, wide[i].vel)
   end
-  ok(lo >= 56 and hi <= 127, "100% stays within +/-40")
-  ok(hi - lo > 40, "100% spreads velocities widely")
+  ok(lo < 25 and hi > 115, "100% reaches both ends of the range: " .. lo .. "-" .. hi)
+end)
+
+test("velocity range runs from the base alone to the whole MIDI range", function()
+  local lo, hi = core.velocity_range(0, 96)
+  eq(lo, 96)
+  eq(hi, 96)
+  lo, hi = core.velocity_range(100, 96)
+  eq(lo, 1)
+  eq(hi, 127)
+  lo, hi = core.velocity_range(30, 96)
+  eq(math.floor(lo + 0.5), 68)
+  eq(math.floor(hi + 0.5), 105)
 end)
 
 test("re-pitch variation moves velocities around each note's own", function()
@@ -215,7 +226,7 @@ test("re-pitch variation moves velocities around each note's own", function()
   end
   local moved = 0
   for _, c in ipairs(core.repitch(s, { notes = notes })) do
-    ok(math.abs(c.vel - 40) <= 20)
+    ok(c.vel >= 20 and c.vel <= 84, "50% covers half the room on each side of 40: " .. c.vel)
     if c.vel ~= 40 then
       moved = moved + 1
     end
