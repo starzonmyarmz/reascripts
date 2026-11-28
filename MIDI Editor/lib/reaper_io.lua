@@ -7,10 +7,33 @@ local M = {}
 local EPS = 1e-6
 local MIDI_SECTIONS = { [32060] = true, [32061] = true, [32062] = true }
 
-
 function M.in_midi_editor()
   local _, _, section = reaper.get_action_context()
   return MIDI_SECTIONS[section] == true
+end
+
+function M.valid_take(take)
+  return take ~= nil and reaper.ValidatePtr2(0, take, "MediaItem_Take*")
+end
+
+local function editor_take()
+  local editor = reaper.MIDIEditor_GetActive()
+  local take = editor and reaper.MIDIEditor_GetTake(editor)
+  if M.in_midi_editor() and take and M.valid_take(take) then
+    return take
+  end
+end
+
+local function item_bounds(item)
+  local pos = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
+  return pos, pos + reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
+end
+
+local function clip(lo, hi, ts_qn)
+  if ts_qn then
+    return math.max(lo, ts_qn[1]), math.min(hi, ts_qn[2])
+  end
+  return lo, hi
 end
 
 function M.editor_key()
@@ -45,10 +68,9 @@ end
 
 local function item_range(take, warnings)
   local item = reaper.GetMediaItemTake_Item(take)
-  local pos = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
-  local len = reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
+  local pos, item_end = item_bounds(item)
   local start_qn = reaper.TimeMap2_timeToQN(0, pos)
-  local end_qn = reaper.TimeMap2_timeToQN(0, pos + len)
+  local end_qn = reaper.TimeMap2_timeToQN(0, item_end)
   if reaper.GetMediaItemInfo_Value(item, "B_LOOPSRC") == 1 then
     local src_len, is_qn = reaper.GetMediaSourceLength(reaper.GetMediaItemTake_Source(take))
     if is_qn then
@@ -118,10 +140,7 @@ local function editor_target(take, ts_qn, warnings)
   if #sel > 0 then
     return { take = take, mode = "repitch", notes = sel }
   end
-  local lo, hi = item_s, item_e
-  if ts_qn then
-    lo, hi = math.max(lo, ts_qn[1]), math.min(hi, ts_qn[2])
-  end
+  local lo, hi = clip(item_s, item_e, ts_qn)
   if hi <= lo + EPS then
     return nil, "The time selection doesn't overlap this MIDI item."
   end
@@ -134,10 +153,7 @@ local function arrange_target(take, ts_qn, warnings)
   if ts_qn and not overlaps then
     return nil
   end
-  local lo, hi = item_s, item_e
-  if ts_qn then
-    lo, hi = math.max(lo, ts_qn[1]), math.min(hi, ts_qn[2])
-  end
+  local lo, hi = clip(item_s, item_e, ts_qn)
   return { take = take, mode = "generate", start_qn = lo, end_qn = hi }
 end
 
@@ -145,9 +161,8 @@ local function midi_take_covering(track, ts, te)
   for i = 0, reaper.CountTrackMediaItems(track) - 1 do
     local item = reaper.GetTrackMediaItem(track, i)
     local take = reaper.GetActiveTake(item)
-    local pos = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
-    local len = reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
-    if take and reaper.TakeIsMIDI(take) and pos <= ts + EPS and pos + len >= te - EPS then
+    local pos, item_end = item_bounds(item)
+    if take and reaper.TakeIsMIDI(take) and pos <= ts + EPS and item_end >= te - EPS then
       return take
     end
   end
@@ -159,10 +174,9 @@ function M.resolve()
   local ts, te = time_selection()
   local ts_qn = ts and { reaper.TimeMap2_timeToQN(0, ts), reaper.TimeMap2_timeToQN(0, te) } or nil
 
-  local editor = reaper.MIDIEditor_GetActive()
-  local editor_take = editor and reaper.MIDIEditor_GetTake(editor)
-  if M.in_midi_editor() and editor_take and reaper.ValidatePtr2(0, editor_take, "MediaItem_Take*") then
-    local target, err = editor_target(editor_take, ts_qn, warnings)
+  local take = editor_take()
+  if take then
+    local target, err = editor_target(take, ts_qn, warnings)
     if not target then
       return nil, err
     end
@@ -217,9 +231,8 @@ end
 function M.context_signature()
   local ts, te = reaper.GetSet_LoopTimeRange2(0, false, false, 0, 0, false)
   local parts = { string.format("%.6f:%.6f", ts, te), tostring(reaper.GetSelectedTrack(0, 0)) }
-  local editor = reaper.MIDIEditor_GetActive()
-  local take = editor and reaper.MIDIEditor_GetTake(editor)
-  if M.in_midi_editor() and take and reaper.ValidatePtr2(0, take, "MediaItem_Take*") then
+  local take = editor_take()
+  if take then
     parts[#parts + 1] = tostring(take)
     parts[#parts + 1] = tostring(reaper.MIDI_EnumSelNotes(take, -1) >= 0)
   end
@@ -230,7 +243,7 @@ function M.context_signature()
 end
 
 function M.ensure_item(t)
-  if t.take and reaper.ValidatePtr2(0, t.take, "MediaItem_Take*") then
+  if M.valid_take(t.take) then
     return t.take
   end
   if not t.create then
@@ -244,7 +257,7 @@ end
 
 function M.discard_created(resolved)
   for _, t in ipairs(resolved.targets) do
-    if t.created and t.take and reaper.ValidatePtr2(0, t.take, "MediaItem_Take*") then
+    if t.created and M.valid_take(t.take) then
       local item = reaper.GetMediaItemTake_Item(t.take)
       reaper.DeleteTrackMediaItem(reaper.GetMediaItem_Track(item), item)
     end
@@ -315,7 +328,7 @@ end
 
 function M.restore(snap)
   for _, entry in ipairs(snap.takes) do
-    if reaper.ValidatePtr2(0, entry.take, "MediaItem_Take*") then
+    if M.valid_take(entry.take) then
       reaper.MIDI_SetAllEvts(entry.take, entry.buf)
     end
   end

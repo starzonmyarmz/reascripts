@@ -157,7 +157,7 @@ end
 
 local function targets_valid()
   for _, t in ipairs(resolved.targets) do
-    if t.take and not reaper.ValidatePtr2(0, t.take, "MediaItem_Take*") then
+    if t.take and not rio.valid_take(t.take) then
       return false
     end
   end
