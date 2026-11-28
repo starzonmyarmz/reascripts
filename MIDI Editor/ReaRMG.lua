@@ -75,7 +75,8 @@ local REROLL_H = 44
 local WIN_W, WIN_H = 362, 608
 local CONTEXT_CHECK_FRAMES = 15
 local USAGE_WINDOW_SECONDS = 1
-local KEY_ESC, KEY_R, KEY_R_UPPER = 27, 114, 82
+local KEY_ESC, KEY_R, KEY_R_UPPER, KEY_SPACE = 27, 114, 82, 32
+local CMD_PLAY_STOP = 40044
 local CLOSE_SIZE = 26
 local KNOB_COLUMNS = 3
 local KNOB_MIN_R, KNOB_MAX_R = 12, 24
@@ -636,6 +637,8 @@ local function frame()
 
   if char == KEY_R or char == KEY_R_UPPER then
     new_seed()
+  elseif char == KEY_SPACE then
+    reaper.Main_OnCommand(CMD_PLAY_STOP, 0)
   elseif char == KEY_ESC then
     close_requested = true
   end

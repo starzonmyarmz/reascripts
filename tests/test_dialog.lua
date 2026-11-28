@@ -145,6 +145,19 @@ test("dialog draws, previews, re-rolls and applies against a fake gfx", function
   ok(not step(), "the panel closes on Esc")
 end)
 
+test("Space plays and stops the transport", function()
+  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+  local commands = {}
+  reaper.Main_OnCommand = function(id)
+    commands[#commands + 1] = id
+  end
+  step(2)
+  g.chars = { 32 }
+  step()
+  eq(commands[1], 40044)
+  eq(#fake.state.undo, 0, "the preview stays open")
+end)
+
 test("the docked panel's close button keeps the notes as one undo step", function()
   local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
   g.dock_state = 1

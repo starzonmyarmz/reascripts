@@ -9,6 +9,7 @@ What changed for people using ReaRMG, newest first. Code-only work stays in the 
 - The floating panel drops its own title and close button, since the window's title bar already has them. The version now shows in the window title. Docked, the panel keeps both.
 - A selected MIDI item now gets the notes even when the time selection is somewhere else. Before, a newly drawn item was skipped in favor of the time selection.
 - Generating over a time selection on a track again, from the panel or Re-roll, now rewrites the MIDI item already there instead of stacking a new item on top of it, which showed up as overlapping and grayed-out notes.
+- Space plays and stops the project while the panel has focus, so you can audition re-rolls without clicking back into REAPER.
 
 ## [0.1.0] - 2026-11-27
 

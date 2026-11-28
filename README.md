@@ -24,7 +24,7 @@ Manual install: download the [latest release](https://github.com/starzonmyarmz/r
 
 ## Use
 
-Select some notes, run **ReaRMG**, and press R until you like what you hear. Then close the panel with × or Esc. Don't like it after all? Undo.
+Select some notes, run **ReaRMG**, and press R until you like what you hear. Space plays and stops while the panel has focus. Then close the panel with × or Esc. Don't like it after all? Undo.
 
 What it works on depends on where you run it:
 
