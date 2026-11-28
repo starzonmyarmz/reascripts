@@ -206,6 +206,25 @@ test("velocity variation spreads velocities across the full range without reshuf
   ok(lo < 25 and hi > 115, "100% reaches both ends of the range: " .. lo .. "-" .. hi)
 end)
 
+test("mixed gate gives each note a short, normal or held length on the same rhythm", function()
+  local ctx = { start_qn = 0, end_qn = 32, grid = 0.25, swing = 0 }
+  local full = core.generate(defaults({ seed = 6, rest = 0, gate = 100 }), ctx)
+  local mixed = core.generate(defaults({ seed = 6, rest = 0, gate = 100, gate_mixed = true }), ctx)
+  eq(#mixed, #full)
+  local seen = {}
+  for i, n in ipairs(mixed) do
+    eq(n.start_qn, full[i].start_qn, "same rhythm")
+    eq(n.pitch, full[i].pitch, "same melody")
+    local ratio = (n.end_qn - n.start_qn) / (full[i].end_qn - full[i].start_qn)
+    for _, g in ipairs({ 0.35, 0.75, 1 }) do
+      if math.abs(ratio - g) < 1e-6 then
+        seen[g] = true
+      end
+    end
+  end
+  ok(seen[0.35] and seen[0.75] and seen[1], "all three lengths show up")
+end)
+
 test("velocity range runs from the base alone to the whole MIDI range", function()
   local lo, hi = core.velocity_range(0, 96)
   eq(lo, 96)

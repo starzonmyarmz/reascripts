@@ -77,6 +77,8 @@ local CONTEXT_CHECK_FRAMES = 15
 local USAGE_WINDOW_SECONDS = 1
 local KEY_ESC, KEY_R, KEY_R_UPPER, KEY_SPACE = 27, 114, 82, 32
 local CMD_PLAY_STOP = 40044
+local GATE_MIXED = 101
+local GATE_STOP_WIDTH = 10
 local CLOSE_SIZE = 26
 local KNOB_COLUMNS = 3
 local KNOB_MIN_R, KNOB_MAX_R = 12, 24
@@ -438,6 +440,22 @@ local function knobs_for(mode)
     end,
   }
   local pull = percent_knob("pull", "Pull", "tonal_pull", 0, 100, "Pull: how much more often the root and fifth come up.")
+  local gate = percent_knob("gate", "Gate", "gate", 5, GATE_MIXED, "Gate: how much of each step a note fills. Legato fills it all; Mixed gives each note a short, normal or held length.")
+  gate.value = s.gate_mixed and GATE_MIXED or s.gate
+  gate.wide = { [100] = GATE_STOP_WIDTH, [GATE_MIXED] = GATE_STOP_WIDTH }
+  gate.dots = { 100, GATE_MIXED }
+  gate.format = function(v)
+    if v == GATE_MIXED then
+      return "Mixed"
+    end
+    return v == 100 and "Legato" or percent(v)
+  end
+  gate.set = function(v)
+    s.gate_mixed = v == GATE_MIXED
+    if not s.gate_mixed then
+      s.gate = v
+    end
+  end
   if mode == "repitch" then
     return {
       percent_knob("thin", "Thin", "thin", 0, 100, "Thin: mutes this share of the notes."),
@@ -466,7 +484,7 @@ local function knobs_for(mode)
       end,
     },
     percent_knob("rests", "Rests", "rest", 0, 95, "Rests: the share of steps left silent."),
-    percent_knob("gate", "Gate", "gate", 5, 100, "Gate: how much of each step a note fills."),
+    gate,
     leap,
     pull,
     dynamics_knob("Dynamics: the range of velocities the notes can get. Even plays every note at the same level.", function(v)

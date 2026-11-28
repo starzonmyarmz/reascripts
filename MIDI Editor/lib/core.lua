@@ -48,6 +48,8 @@ local EPS = 1e-9
 local REPEAT_WEIGHT = 0.4
 local BASE_VELOCITY = 96
 M.BASE_VELOCITY = BASE_VELOCITY
+local MIXED_GATES = { 0.35, 0.75, 1 }
+local MIXED_GATE_WEIGHTS = { 3, 5, 2 }
 
 local function fmix32(h)
   h = h & MASK
@@ -349,7 +351,8 @@ function M.generate(s, ctx)
       if note_end - note_start < min_len then
         note_end = note_start + grid
       end
-      note_end = math.min(note_start + (note_end - note_start) * gate, end_qn)
+      local note_gate = s.gate_mixed and MIXED_GATES[rng:weighted(MIXED_GATE_WEIGHTS)] or gate
+      note_end = math.min(note_start + (note_end - note_start) * note_gate, end_qn)
       note_start = math.max(start_qn, note_start)
       local vel = velocity(rng, s, BASE_VELOCITY)
       if note_start < end_qn - EPS and note_start > last_start + EPS and note_end - note_start >= min_len then
@@ -467,6 +470,7 @@ function M.surprise(rng, s)
   out.rest = rng:pick({ 0, 10, 20, 30 })
   out.lengths = rng:pick({ "short", "medium", "mixed", "mixed", "long" })
   out.gate = rng:pick({ 50, 75, 90, 100 })
+  out.gate_mixed = rng:chance(0.2)
   out.seed = M.new_seed(rng:u32())
   return out
 end

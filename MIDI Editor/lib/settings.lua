@@ -18,6 +18,7 @@ M.DEFAULTS = {
   thin = 0,
   lengths = "mixed",
   gate = 90,
+  gate_mixed = false,
   vel_variation = 30,
   seed = 1,
 }
@@ -33,6 +34,7 @@ M.PRESETS = {
       rest = 15,
       lengths = "mixed",
       gate = 90,
+      gate_mixed = false,
     },
   },
   {
@@ -45,6 +47,7 @@ M.PRESETS = {
       rest = 20,
       lengths = "medium",
       gate = 80,
+      gate_mixed = false,
     },
   },
   {
@@ -57,6 +60,7 @@ M.PRESETS = {
       rest = 0,
       lengths = "short",
       gate = 60,
+      gate_mixed = false,
     },
   },
   {
@@ -69,6 +73,7 @@ M.PRESETS = {
       rest = 30,
       lengths = "long",
       gate = 100,
+      gate_mixed = false,
       vel_variation = 15,
     },
   },

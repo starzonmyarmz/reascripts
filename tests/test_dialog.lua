@@ -318,6 +318,53 @@ test("shift-drag turns a knob five times more finely", function()
   eq(fine, 5, "with Shift, a fifth of that")
 end)
 
+test("Gate's Legato and Mixed stops take a wide slice of the drag", function()
+  local function drag_gate(px)
+    local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+    step()
+    local r = require("ui").rects.gate
+    g.mouse_x, g.mouse_y = (r.x + r.w / 2) * 2, (r.y + 20) * 2
+    g.mouse_cap = 1
+    step()
+    g.mouse_y = g.mouse_y - px * 2
+    step()
+    g.mouse_cap = 0
+    step()
+    g.chars = { 27 }
+    step()
+    local s = require("settings").load_last()
+    return s.gate_mixed and "mixed" or s.gate
+  end
+  eq(drag_gate(12), 99, "short of the stop it's still a percent")
+  eq(drag_gate(16), 100, "a bit further lands on Legato")
+  eq(drag_gate(26), 100, "and Legato holds for a while")
+  eq(drag_gate(30), "mixed", "then Mixed")
+end)
+
+test("Gate marks its Legato and Mixed stops with dots, like Length's steps", function()
+  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+  local circles = {}
+  local circle = g.circle
+  g.circle = function(x, y, r, ...)
+    circles[#circles + 1] = { x = x, y = y, r = r }
+    circle(x, y, r, ...)
+  end
+  step()
+  local ui = require("ui")
+  local function dots_in(id)
+    local rect, n = ui.rects[id], 0
+    for _, c in ipairs(circles) do
+      if c.r == 4 and c.x >= rect.x * 2 and c.x <= (rect.x + rect.w) * 2 and c.y >= rect.y * 2 and c.y <= (rect.y + rect.h) * 2 then
+        n = n + 1
+      end
+    end
+    return n
+  end
+  eq(dots_in("length"), 4)
+  eq(dots_in("gate"), 2)
+  eq(dots_in("rests"), 0)
+end)
+
 test("the presets menu separates Surprise me and Save, and separators don't shift the choice", function()
   local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
   step()
@@ -435,4 +482,27 @@ test("Dynamics reads as the velocity range it produces", function()
   step(2)
   ok(seen.Dynamics, "Velocity is labeled Dynamics")
   ok(seen["68–105"], "30% shows the range it produces")
+end)
+
+test("Gate reads a percent, then Legato, then Mixed one step further", function()
+  local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
+  local seen = drawn_strings(g)
+  step(2)
+  ok(seen["90%"], "Gate below full shows a percent")
+  local r = require("ui").rects.gate
+  g.mouse_x, g.mouse_y = (r.x + r.w / 2) * 2, (r.y + 20) * 2
+  for _ = 1, 10 do
+    g.mouse_wheel = 120
+    step()
+  end
+  g.mouse_wheel = 0
+  step()
+  ok(seen.Legato, "100% gate shows Legato")
+  g.mouse_wheel = 120
+  step()
+  g.mouse_wheel = 0
+  step()
+  g.chars = { -1 }
+  step()
+  ok(fake.state.ext["ReaRMG/last"]:match("gate_mixed=true"), "past Legato the knob turns on Mixed")
 end)
