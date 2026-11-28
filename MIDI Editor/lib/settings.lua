@@ -20,8 +20,6 @@ M.DEFAULTS = {
   lengths = "mixed",
   gate = 90,
   vel_variation = 30,
-  motif_len = 0,
-  mutate = 25,
   seed = 1,
 }
 
@@ -36,7 +34,6 @@ M.PRESETS = {
       rest = 15,
       lengths = "mixed",
       gate = 90,
-      motif_len = 0,
     },
   },
   {
@@ -49,8 +46,6 @@ M.PRESETS = {
       rest = 20,
       lengths = "medium",
       gate = 80,
-      motif_len = 4,
-      mutate = 20,
     },
   },
   {
@@ -64,8 +59,6 @@ M.PRESETS = {
       lengths = "short",
       gate = 60,
       quantize = 100,
-      motif_len = 4,
-      mutate = 15,
     },
   },
   {
@@ -79,7 +72,6 @@ M.PRESETS = {
       lengths = "long",
       gate = 100,
       vel_variation = 15,
-      motif_len = 0,
     },
   },
 }
@@ -95,8 +87,6 @@ local RANGES = {
   thin = { 0, 100, true },
   gate = { 5, 100, true },
   vel_variation = { 0, 100, true },
-  motif_len = { 0, 16 },
-  mutate = { 0, 100, true },
   seed = { 1, 0x7fffffff, true },
 }
 

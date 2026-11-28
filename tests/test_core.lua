@@ -198,21 +198,6 @@ test("rest probability thins the output", function()
   ok(#core.generate(sparse, ctx) < #core.generate(dense, ctx) / 2)
 end)
 
-test("motif repeats when mutate is zero", function()
-  local s = defaults({ seed = 8, motif_len = 4, mutate = 0, quantize = 100, lengths = "short", rest = 0 })
-  local notes = core.generate(s, { start_qn = 0, end_qn = 16, grid = 0.25, swing = 0 })
-  local bars = {}
-  for _, n in ipairs(notes) do
-    local bar = math.floor(n.start_qn / 4 + 1e-9)
-    bars[bar] = bars[bar] or {}
-    table.insert(bars[bar], string.format("%.4f:%d", n.start_qn - bar * 4, n.pitch))
-  end
-  local first = table.concat(bars[0], " ")
-  for bar = 1, 3 do
-    eq(table.concat(bars[bar], " "), first, "bar " .. bar)
-  end
-end)
-
 test("tonal pull makes the root come up more often", function()
   local function root_share(pull)
     local s = defaults({ seed = 6, tonal_pull = pull, root = 0, scale = "major", max_leap = 7 })

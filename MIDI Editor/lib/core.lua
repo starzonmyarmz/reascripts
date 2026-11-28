@@ -325,44 +325,6 @@ local function melody(rng, s, pool, events)
   end
 end
 
-local function motif_events(rng, s, pool, length)
-  local motif_len = s.motif_len
-  local motif = rhythm(rng, s, math.min(motif_len, length))
-  melody(rng, s, pool, motif)
-  local mutate = clamp(s.mutate, 0, 100) / 100
-  local events = {}
-  local offset = 0
-  local prev
-  local first = true
-  while offset < length - EPS do
-    for _, ev in ipairs(motif) do
-      local t = offset + ev.t
-      if t >= length - EPS then
-        break
-      end
-      local copy = { t = t, d = ev.d, rest = ev.rest, index = ev.index }
-      if not first then
-        if rng:chance(mutate) then
-          copy.index = M.step(rng, s, pool, prev or ev.index)
-        end
-        if rng:chance(mutate * 0.25) then
-          copy.rest = not copy.rest
-          if not copy.rest and not copy.index then
-            copy.index = M.step(rng, s, pool, prev)
-          end
-        end
-      end
-      if not copy.rest then
-        prev = copy.index
-      end
-      events[#events + 1] = copy
-    end
-    offset = offset + motif_len
-    first = false
-  end
-  return events
-end
-
 function M.generate(s, ctx)
   local rng = M.rng(s.seed)
   local pool = M.pitch_pool(s.root, M.scale_intervals(s), s.low_octave, s.high_octave)
@@ -372,13 +334,8 @@ function M.generate(s, ctx)
     return {}
   end
 
-  local events
-  if s.motif_len and s.motif_len > 0 then
-    events = motif_events(rng, s, pool, length)
-  else
-    events = rhythm(rng, s, length)
-    melody(rng, s, pool, events)
-  end
+  local events = rhythm(rng, s, length)
+  melody(rng, s, pool, events)
 
   local grid, swing = M.resolve_grid(ctx)
   local strength = clamp(s.quantize, 0, 100) / 100
@@ -516,8 +473,6 @@ function M.surprise(rng, s)
   out.lengths = rng:pick({ "short", "medium", "mixed", "mixed", "long" })
   out.quantize = rng:pick({ 100, 100, 100, 75, 50 })
   out.gate = rng:pick({ 50, 75, 90, 100 })
-  out.motif_len = rng:pick({ 0, 0, 4, 8 })
-  out.mutate = rng:pick({ 10, 25, 40 })
   out.seed = M.new_seed(rng:u32())
   return out
 end

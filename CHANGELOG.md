@@ -4,6 +4,8 @@ What changed for people using ReaRMG, newest first. Code-only work stays in the 
 
 ## [Unreleased]
 
+- The panel no longer has Motif and Mutate knobs, so every phrase is generated fresh rather than repeated.
+
 ## [0.1.0] - 2026-11-27
 
 - Re-roll and Repeat last actions write random notes in a key without opening the panel. Run from the MIDI editor with notes selected, they re-pitch those notes and keep the rhythm. Otherwise they generate over the time selection or the selected item.

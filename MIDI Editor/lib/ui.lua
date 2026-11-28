@@ -462,7 +462,7 @@ function M.knob(id, x, y, w, k)
   local t = k.hi > k.lo and (v - k.lo) / (k.hi - k.lo) or 0
   local a = KNOB_SWEEP_START + t * KNOB_SWEEP
   local hot = hovered or active
-  local accent = k.dim and M.C.faint or (hot and M.C.accent_hi or M.C.accent)
+  local accent = hot and M.C.accent_hi or M.C.accent
   arc(cx, cy, ring, KNOB_SWEEP_START, a, S(3), accent)
   if k.steps then
     local steps = k.hi - k.lo + 1
@@ -478,7 +478,7 @@ function M.knob(id, x, y, w, k)
   thick_line(cx + co * R * 0.22, cy + si * R * 0.22, cx + co * R * 0.66, cy + si * R * 0.66, S(2.5))
 
   M.text(M.fit(k.label, "label", w - 4), x, y + dial_h + 2, "label", M.C.dim, "center", w)
-  M.text(M.fit(k.format(v), "small", w - 4), x, y + dial_h + line_h + 6, "small", k.dim and M.C.dim or M.C.text, "center", w)
+  M.text(M.fit(k.format(v), "small", w - 4), x, y + dial_h + line_h + 6, "small", M.C.text, "center", w)
   return v, h
 end
 

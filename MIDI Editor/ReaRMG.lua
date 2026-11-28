@@ -67,12 +67,6 @@ end
 
 local VERSION = read_version()
 
-local MOTIFS = {
-  { 0, "Off" },
-  { 4, "1 bar" },
-  { 8, "2 bars" },
-}
-
 local PAD = 22
 local ROW_H = 28
 local ROW_GAP = 10
@@ -196,10 +190,6 @@ local function finish()
 end
 
 reaper.atexit(finish)
-
-local function near(a, b)
-  return math.abs(a - b) < 1e-6
-end
 
 local function new_seed()
   s.seed = core.new_seed(rio.entropy())
@@ -400,15 +390,6 @@ local function lengths_index(id)
   return 2
 end
 
-local function motif_index(len)
-  for i, m in ipairs(MOTIFS) do
-    if near(m[1], len) then
-      return i
-    end
-  end
-  return 1
-end
-
 local function percent(v)
   return v .. "%"
 end
@@ -454,8 +435,6 @@ local function knobs_for(mode)
       percent_knob("velocity", "Velocity", "vel_variation", 0, 100, "Velocity: how much each note's velocity changes. 0% keeps them as they are."),
     }
   end
-  local mutate = percent_knob("mutate", "Mutate", "mutate", 0, 100, "Mutate: how much each repeat of the motif changes. Turn Motif on to use it.")
-  mutate.dim = s.motif_len == 0
   return {
     {
       id = "length",
@@ -477,23 +456,6 @@ local function knobs_for(mode)
     percent_knob("gate", "Gate", "gate", 5, 100, "Gate: how much of each step a note fills."),
     leap,
     pull,
-    {
-      id = "motif",
-      label = "Motif",
-      value = motif_index(s.motif_len),
-      lo = 1,
-      hi = #MOTIFS,
-      steps = true,
-      default = 1,
-      hint = "Motif: repeat a short phrase with small changes.",
-      format = function(v)
-        return MOTIFS[v][2]
-      end,
-      set = function(v)
-        s.motif_len = MOTIFS[v][1]
-      end,
-    },
-    mutate,
     percent_knob("quantize", "Quantize", "quantize", 0, 100, "Quantize: 100% locks notes to the MIDI editor's grid. Lower loosens the timing for a human feel."),
     percent_knob("velocity", "Velocity", "vel_variation", 0, 100, "Velocity: how much velocities vary from note to note. 0% plays every note at the same level."),
   }

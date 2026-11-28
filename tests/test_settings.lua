@@ -1,7 +1,7 @@
 local settings = require("settings")
 
 test("encode and decode round-trip every default", function()
-  local s = settings.merge(settings.DEFAULTS, { scale_string = "a;b=c%d|e", motif_len = 1.5, seed = 2147483647 })
+  local s = settings.merge(settings.DEFAULTS, { scale_string = "a;b=c%d|e", seed = 2147483647 })
   local back = settings.decode(settings.encode(s))
   for k, v in pairs(s) do
     eq(back[k], v, k)

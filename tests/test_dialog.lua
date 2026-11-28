@@ -176,10 +176,10 @@ test("selecting another item keeps what was made on the first", function()
   ok(#item_b.take.notes > 0, "the second item is now previewed")
 end)
 
-test("every setting is a knob in a 3x3 grid at any width, and the seed sits above Re-roll", function()
+test("every setting is a knob in three columns at any width, and the seed sits above Re-roll", function()
   local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
   local ui = require("ui")
-  local ids = { "length", "rests", "gate", "leap", "pull", "motif", "mutate", "quantize", "velocity" }
+  local ids = { "length", "rests", "gate", "leap", "pull", "quantize", "velocity" }
   for _, logical_w in ipairs({ 900, 460, 260 }) do
     g.w = logical_w * 2
     step(2)
@@ -188,7 +188,7 @@ test("every setting is a knob in a 3x3 grid at any width, and the seed sits abov
       ok(r, id .. " knob drawn")
       eq(r.y, first.y, id .. " shares a row with its group at width " .. logical_w)
     end
-    ok(ui.rects.leap.y > ui.rects.length.y and ui.rects.mutate.y > ui.rects.leap.y, "three rows")
+    ok(ui.rects.leap.y > ui.rects.length.y and ui.rects.velocity.y > ui.rects.leap.y, "three rows")
     ok(ui.rects.seed.y < ui.rects.reroll.y)
   end
 end)
