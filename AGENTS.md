@@ -1,0 +1,41 @@
+# Stockpot
+
+A REAPER script that masters your song toward a reference track with stock ReaPlugs, and explains every move.
+
+## Commands
+
+```sh
+scripts/test                # Lua 5.4 syntax check and tests, outside REAPER
+scripts/release --dry-run   # what the next release would be
+```
+
+## Layout
+
+- `Mastering/`: the ReaPack package. reapack-index skips files at the repo root, so it has to live in a category folder.
+  - `Stockpot.lua`: the main action. Its header is the package's metadata (`@version`, `@changelog`, `@provides`).
+  - `lib/`: modules the actions `require`. Pure logic has no `reaper` calls, so it runs under plain `lua`.
+- `tests/`: `run.lua` runs every `test_*.lua` in the folder, with tiny `test`, `eq`, `near` and `ok` helpers.
+- `scripts/`: release tooling (`release`, `version.sh`, `pre-release.sh`, `changelog-notes`, `check-changelog`) and `test`.
+
+## Invariants and footguns
+
+What was learned the hard way. Add to this list whenever something breaks in a way the code doesn't make obvious.
+
+- Tags are always `v` + the exact version. A tag without the `v` never triggers the release workflow.
+- REAPER runs Lua 5.4. Test with 5.4, which `scripts/test` checks.
+- The version lives in `@version` in `Stockpot.lua`, written by `scripts/pre-release.sh`. reapack-index makes a version from each commit that changes it, so never edit it by hand.
+- Lib files carry `@noindex` and are listed in `@provides` without `[main]`, so they stay out of the Action List.
+- Every change to the project ends in one undo point, so one undo takes it back: `Undo_BeginBlock`/`Undo_EndBlock` around synchronous work, or a single `Undo_OnStateChange2` at the end of work spread over `defer` calls.
+
+## Conventions
+
+- Conventional Commits with Title-Case scopes: `feat(Engine): …`. The body explains why.
+- Tests ship in the same commit as the change. Pure logic is tested; the UI or host shell stays thin.
+- A `feat`, `fix` or `perf` commit that someone using Stockpot would notice adds a line under `## [Unreleased]` in `CHANGELOG.md`, in the same commit, written for them, not as a code summary.
+- This repo is public. Keep real names, logins, paths and work data out of code, fixtures, docs, the changelog and commits.
+
+## Releasing
+
+Releases happen only when asked. Never bump, tag or publish on your own.
+
+`scripts/release` works out the bump from commits since the last tag, finalizes the changelog, runs `scripts/pre-release.sh` to update the script header, commits `chore(Release): X.Y.Z`, tags `vX.Y.Z` and pushes. The tag triggers `.github/workflows/release.yml` and `.github/workflows/index.yml`, which publishes the ReaPack index to GitHub Pages.

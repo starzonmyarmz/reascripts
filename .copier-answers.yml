@@ -1,0 +1,19 @@
+_commit: 0e03014
+_src_path: /Users/marino/Code/project-kit
+author: Daniel Marino
+description: A REAPER script that masters your song toward a reference track with
+    stock ReaPlugs, and explains every move.
+design_doc: false
+display_name: Stockpot
+name: stockpot
+oss_community: false
+owner: starzonmyarmz
+public: true
+reapack_category: Mastering
+ships:
+- github-release
+sponsors: true
+stack: reascript
+starter: true
+voice_doc: false
+year: 2026
