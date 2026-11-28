@@ -270,13 +270,6 @@ function M.snap(qn, grid, swing)
   return best
 end
 
-function M.quantize(qn, grid, swing, strength)
-  if strength <= 0 or grid <= 0 then
-    return qn
-  end
-  return qn + (M.snap(qn, grid, swing) - qn) * strength
-end
-
 function M.resolve_grid(ctx)
   local grid = ctx.grid and ctx.grid > 0 and ctx.grid or 0.25
   return grid, ctx.swing or 0
@@ -338,7 +331,6 @@ function M.generate(s, ctx)
   melody(rng, s, pool, events)
 
   local grid, swing = M.resolve_grid(ctx)
-  local strength = clamp(s.quantize, 0, 100) / 100
   local gate = clamp(s.gate, 5, 100) / 100
   local min_len = math.min(grid, 0.25) * 0.25
 
@@ -347,15 +339,13 @@ function M.generate(s, ctx)
   for _, ev in ipairs(events) do
     if not ev.rest and ev.index then
       local raw_start = start_qn + ev.t
-      local nudge = (rng:float() - 0.5) * grid * (1 - strength)
-      local note_start = M.quantize(raw_start, grid, swing, strength)
-      local note_end = M.quantize(raw_start + ev.d, grid, swing, strength)
+      local note_start = M.snap(raw_start, grid, swing)
+      local note_end = M.snap(raw_start + ev.d, grid, swing)
       if note_end - note_start < min_len then
         note_end = note_start + grid
       end
-      note_end = note_start + (note_end - note_start) * gate
-      note_start = math.max(start_qn, note_start + nudge)
-      note_end = math.min(note_end + nudge, end_qn)
+      note_end = math.min(note_start + (note_end - note_start) * gate, end_qn)
+      note_start = math.max(start_qn, note_start)
       local vel = velocity(rng, s, BASE_VELOCITY)
       if note_start < end_qn - EPS and note_start > last_start + EPS and note_end - note_start >= min_len then
         local prev = notes[#notes]
@@ -471,7 +461,6 @@ function M.surprise(rng, s)
   out.tonal_pull = rng:pick({ 0, 20, 40, 60, 80 })
   out.rest = rng:pick({ 0, 10, 20, 30 })
   out.lengths = rng:pick({ "short", "medium", "mixed", "mixed", "long" })
-  out.quantize = rng:pick({ 100, 100, 100, 75, 50 })
   out.gate = rng:pick({ 50, 75, 90, 100 })
   out.seed = M.new_seed(rng:u32())
   return out

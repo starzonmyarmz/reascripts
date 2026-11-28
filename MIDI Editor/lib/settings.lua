@@ -14,7 +14,6 @@ M.DEFAULTS = {
   high_octave = 4,
   max_leap = 3,
   tonal_pull = 40,
-  quantize = 100,
   rest = 15,
   thin = 0,
   lengths = "mixed",
@@ -58,7 +57,6 @@ M.PRESETS = {
       rest = 0,
       lengths = "short",
       gate = 60,
-      quantize = 100,
     },
   },
   {
@@ -82,7 +80,6 @@ local RANGES = {
   high_octave = { -1, 9, true },
   max_leap = { 1, 12, true },
   tonal_pull = { 0, 100, true },
-  quantize = { 0, 100, true },
   rest = { 0, 95, true },
   thin = { 0, 100, true },
   gate = { 5, 100, true },

@@ -456,7 +456,6 @@ local function knobs_for(mode)
     percent_knob("gate", "Gate", "gate", 5, 100, "Gate: how much of each step a note fills."),
     leap,
     pull,
-    percent_knob("quantize", "Quantize", "quantize", 0, 100, "Quantize: 100% locks notes to the MIDI editor's grid. Lower loosens the timing for a human feel."),
     percent_knob("velocity", "Velocity", "vel_variation", 0, 100, "Velocity: how much velocities vary from note to note. 0% plays every note at the same level."),
   }
 end

@@ -87,12 +87,10 @@ test("reflect bounces off both ends", function()
   eq(core.reflect(5, 1), 1)
 end)
 
-test("snap and quantize use the grid with swing", function()
+test("snap uses the grid with swing", function()
   eq(core.snap(0.6, 0.5, 0), 0.5)
   eq(core.snap(0.76, 0.5, 0), 1.0)
   eq(core.snap(0.6, 0.5, 1), 0.75)
-  eq(core.quantize(0.6, 0.5, 0, 0), 0.6)
-  ok(math.abs(core.quantize(0.6, 0.5, 0, 0.5) - 0.55) < 1e-9)
 end)
 
 test("generate is reproducible and stays in key, range and time selection", function()
@@ -115,7 +113,7 @@ end)
 
 test("generate is monophonic", function()
   for seed = 1, 30 do
-    local s = defaults({ seed = seed, gate = 100, quantize = 37 })
+    local s = defaults({ seed = seed, gate = 100 })
     local notes = core.generate(s, { start_qn = 0, end_qn = 16, grid = 0.5, swing = 0.3 })
     for i = 2, #notes do
       ok(notes[i].start_qn >= notes[i - 1].end_qn - 1e-9, "no overlaps (seed " .. seed .. ")")
@@ -123,52 +121,14 @@ test("generate is monophonic", function()
   end
 end)
 
-test("full quantize puts note starts on the grid", function()
-  local s = defaults({ seed = 5, quantize = 100, lengths = "mixed" })
-  local notes = core.generate(s, { start_qn = 0, end_qn = 16, grid = 0.5, swing = 0 })
-  ok(#notes > 0)
-  for _, n in ipairs(notes) do
-    local steps = n.start_qn / 0.5
-    ok(math.abs(steps - math.floor(steps + 0.5)) < 1e-9, "start " .. n.start_qn .. " off grid")
-  end
-end)
-
-test("zero quantize keeps free lengths off the grid", function()
-  local off_grid = 0
+test("note starts sit on the grid", function()
   for seed = 1, 20 do
-    local s = defaults({ seed = seed, quantize = 0, gate = 100, rest = 0, lengths = "mixed" })
-    local notes = core.generate(s, { start_qn = 0, end_qn = 8, grid = 0.5, swing = 0 })
-    for _, n in ipairs(notes) do
+    local s = defaults({ seed = seed, lengths = "mixed" })
+    for _, n in ipairs(core.generate(s, { start_qn = 0, end_qn = 16, grid = 0.5, swing = 0 })) do
       local steps = n.start_qn / 0.5
-      if math.abs(steps - math.floor(steps + 0.5)) > 1e-9 then
-        off_grid = off_grid + 1
-      end
+      ok(math.abs(steps - math.floor(steps + 0.5)) < 1e-9, "start " .. n.start_qn .. " off grid (seed " .. seed .. ")")
     end
   end
-  ok(off_grid > 0)
-end)
-
-test("lowering quantize loosens timing even when lengths already sit on the grid", function()
-  local function starts(q)
-    local s = defaults({ seed = 7, quantize = q, lengths = "mixed" })
-    local out = {}
-    for _, n in ipairs(core.generate(s, { start_qn = 0, end_qn = 8, grid = 0.25, swing = 0 })) do
-      out[#out + 1] = n.start_qn
-    end
-    return out
-  end
-  local tight, loose = starts(100), starts(40)
-  local off_grid = 0
-  for _, t in ipairs(tight) do
-    ok(math.abs(t / 0.25 - math.floor(t / 0.25 + 0.5)) < 1e-9, "100% stays on the grid")
-  end
-  for _, t in ipairs(loose) do
-    if math.abs(t / 0.25 - math.floor(t / 0.25 + 0.5)) > 1e-9 then
-      off_grid = off_grid + 1
-    end
-  end
-  ok(off_grid > #loose / 2, "40% moves most notes off the grid")
-  eq(#tight, #loose, "changing quantize doesn't reshuffle the notes")
 end)
 
 test("last note is clamped to the end of an off-grid range", function()

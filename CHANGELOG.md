@@ -5,6 +5,7 @@ What changed for people using ReaRMG, newest first. Code-only work stays in the 
 ## [Unreleased]
 
 - The panel no longer has Motif and Mutate knobs, so every phrase is generated fresh rather than repeated.
+- The Quantize knob is gone: notes always land on the MIDI editor's grid and swing. For a looser feel, run REAPER's Humanize notes on the result. Existing seeds give different notes than before.
 
 ## [0.1.0] - 2026-11-27
 
