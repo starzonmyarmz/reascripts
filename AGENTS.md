@@ -37,6 +37,7 @@ What was learned the hard way. Add to this list whenever something breaks in a w
 - With `gfx.ext_retina`, `gfx` coordinates are physical pixels. Lay out in logical pixels and convert through `ui.lua`, never call `gfx` drawing directly from the panel.
 - The panel only redraws when its redraw signature in `frame()` changes. Anything new that affects what's drawn must go into that signature, or it won't show until something else changes.
 - Knob bodies, knurling and track rings are drawn once into `gfx` image 32 and blitted. The cache keys on size only, so anything drawn there must not depend on the accent or the value.
+- An item made with `CreateNewMIDIItemInProj` isn't selected, so the next resolve won't find it through the selection. Track-and-time-selection targets reuse a MIDI item on that track that covers the selection, or every re-roll stacks a new item on the last.
 - `ui.menu` maps `gfx.showmenu`'s return value assuming separators (empty fields) aren't counted, as Lokasenna's GUI library does. If a menu choice ever lands one item off, that assumption is why.
 
 ## Conventions

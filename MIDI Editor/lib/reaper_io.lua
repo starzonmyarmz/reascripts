@@ -141,6 +141,18 @@ local function arrange_target(take, ts_qn, warnings)
   return { take = take, mode = "generate", start_qn = lo, end_qn = hi }
 end
 
+local function midi_take_covering(track, ts, te)
+  for i = 0, reaper.CountTrackMediaItems(track) - 1 do
+    local item = reaper.GetTrackMediaItem(track, i)
+    local take = reaper.GetActiveTake(item)
+    local pos = reaper.GetMediaItemInfo_Value(item, "D_POSITION")
+    local len = reaper.GetMediaItemInfo_Value(item, "D_LENGTH")
+    if take and reaper.TakeIsMIDI(take) and pos <= ts + EPS and pos + len >= te - EPS then
+      return take
+    end
+  end
+end
+
 function M.resolve()
   local warnings = {}
   local targets = {}
@@ -173,7 +185,10 @@ function M.resolve()
     end
     if #targets == 0 then
       local track = reaper.GetSelectedTrack(0, 0)
-      if ts and track then
+      local existing = ts and track and midi_take_covering(track, ts, te)
+      if existing then
+        targets[1] = arrange_target(existing, ts_qn, warnings)
+      elseif ts and track then
         targets[1] = { create = { track = track, ts = ts, te = te }, mode = "generate", start_qn = ts_qn[1], end_qn = ts_qn[2] }
       elseif reaper.CountSelectedMediaItems(0) > 0 then
         return nil, "Nothing to work on: the selected items aren't MIDI."

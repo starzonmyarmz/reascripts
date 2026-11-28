@@ -21,6 +21,15 @@ test("arrange view with a track and time selection but no item creates one", fun
   eq(fake.state.undo[1].desc, "ReaRMG: generate notes")
 end)
 
+test("re-rolling a track and time selection again rewrites the item it made", function()
+  local rio = load_io({ ts = { 4, 12 }, track = "track" })
+  ok(rio.run_headless(defaults({ seed = 3 })))
+  local first = #fake.state.items[1].take.notes
+  ok(rio.run_headless(defaults({ seed = 3 })))
+  eq(#fake.state.items, 1, "no second item stacked on the first")
+  eq(#fake.state.items[1].take.notes, first, "notes were replaced, not added")
+end)
+
 test("a selected item outside the time selection gets the notes, not the item under it", function()
   local rio = load_io({ ts = { 0, 8 }, track = "track" })
   local _, old = fake.add_item(0, 8, {}, { selected = false })

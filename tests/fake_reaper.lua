@@ -171,6 +171,21 @@ function F.new(opts)
   r.GetMediaItem = function(_, i)
     return state.items[i + 1]
   end
+  local function track_items(track)
+    local out = {}
+    for _, item in ipairs(state.items) do
+      if item.track == track then
+        out[#out + 1] = item
+      end
+    end
+    return out
+  end
+  r.CountTrackMediaItems = function(track)
+    return #track_items(track)
+  end
+  r.GetTrackMediaItem = function(track, i)
+    return track_items(track)[i + 1]
+  end
   r.GetActiveTake = function(item)
     return item.take
   end
@@ -196,7 +211,7 @@ function F.new(opts)
     return state.selected_track
   end
   r.CreateNewMIDIItemInProj = function(track, t0, t1)
-    local item = F.add_item(t0 / SEC_PER_QN, (t1 - t0) / SEC_PER_QN, {}, { track = track })
+    local item = F.add_item(t0 / SEC_PER_QN, (t1 - t0) / SEC_PER_QN, {}, { track = track, selected = false })
     return item
   end
   r.GetMediaItem_Track = function(item)

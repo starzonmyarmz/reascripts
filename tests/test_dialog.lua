@@ -164,6 +164,24 @@ test("closing the window keeps the notes too", function()
   eq(#fake.state.items, 1)
 end)
 
+test("after a commit, the next preview rewrites the new item instead of stacking another on it", function()
+  local step = run_dialog({ ts = { 0, 8 }, track = "track" })
+  step(16)
+  eq(#fake.state.items, 1, "one preview item")
+  fake.add_item(32, 4, {}, { selected = false })
+  fake.state.items[2].selected = true
+  step(16)
+  fake.state.items[2].selected = false
+  step(16)
+  local on_ts = 0
+  for _, item in ipairs(fake.state.items) do
+    if item.pos < 4 then
+      on_ts = on_ts + 1
+    end
+  end
+  eq(on_ts, 1, "still one item over the time selection")
+end)
+
 test("selecting another item keeps what was made on the first", function()
   local step = run_dialog({})
   local item_a, take_a = fake.add_item(0, 8, {})

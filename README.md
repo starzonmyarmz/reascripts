@@ -33,7 +33,7 @@ What it works on depends on where you run it:
 | MIDI editor, notes selected | Re-pitches the selected notes |
 | MIDI editor, no notes selected | Generates over the time selection, or the whole item |
 | Arrange view, MIDI items selected | Generates over the time selection, or the whole item if the time selection misses it |
-| Arrange view, a track and a time selection | Creates a MIDI item and generates into it |
+| Arrange view, a track and a time selection | Generates into the MIDI item there, or creates one |
 
 Notes land on the MIDI editor's grid, swing included, so change the editor's grid to get triplets or 1/32s.
 
