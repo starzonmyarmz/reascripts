@@ -91,6 +91,7 @@ local resolved, snap, err
 local key_picked = false
 local pooled_ok = false
 local last_key
+local settings_key = ""
 local context_sig
 local frame_count = 0
 local finished = false
@@ -654,7 +655,7 @@ local function frame()
     char,
     ui.scroll,
     ui.accent,
-    settings.encode(s),
+    settings_key,
     tostring(resolved),
     tostring(err),
     tostring(selected_preset),
@@ -674,11 +675,13 @@ local function frame()
     close_requested = true
   end
 
-  s = settings.sanitize(s)
-  local key = settings.encode(s)
-  if resolved and key ~= last_key then
+  if settings.encode(s) ~= settings_key then
+    s = settings.sanitize(s)
+    settings_key = settings.encode(s)
+  end
+  if resolved and settings_key ~= last_key then
     preview()
-    last_key = key
+    last_key = settings_key
   end
 
   if close_requested then
