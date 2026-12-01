@@ -10,6 +10,10 @@ What changed for people using ReaScripts, newest first. Code-only work stays in 
 - **Stockpot** (experimental) masters a song toward a reference track: it matches the tone with ReaEQ and the loudness with ReaLimit, in one FX container on the master. Aim for one song or a folder of songs. A report explains every EQ move, what it couldn't reach, and checks for clipping, phase problems, DC offset and lossy references. Compare Original and Stockpot level-matched, so louder doesn't win.
 - **Render selected takes to MP3** opens the macOS folder browser to pick where the files go, without needing js_ReaScriptAPI, so ⌘D for the Desktop works.
 
+### Fixed
+
+- ReaPack's History tab shows release notes as plain text, without stray `###` and `**` marks.
+
 ## [0.1.0] - 2026-12-01
 
 ### Added

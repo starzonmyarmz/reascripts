@@ -4,10 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 packages=()
-while IFS= read -r file; do
-  packages+=("$file")
-done < <(grep -rl --include='*.lua' --exclude-dir=tests --exclude-dir=scripts --exclude-dir=lib '^-- @version ' . | sort)
-((${#packages[@]})) || { echo "pre-release: no script has an @version line" >&2; exit 1; }
+while IFS= read -r -d '' file; do
+  grep -q '^-- @version ' "$file" && packages+=("$file")
+done < <(git ls-files -z --cached --others --exclude-standard -- ':(glob)*/*.lua' ':(exclude)tests' ':(exclude)tools')
+((${#packages[@]})) || { echo "pre-release: no script in a category folder has an @version line" >&2; exit 1; }
 
 if [[ ${1:-} == --check ]]; then
   for script in "${packages[@]}"; do
@@ -17,7 +17,13 @@ if [[ ${1:-} == --check ]]; then
 fi
 
 version=${1:?usage: scripts/pre-release.sh X.Y.Z}
-notes=$(scripts/changelog-notes "$version" | sed -e 's/^/--   /' -e 's/[[:space:]]*$//')
+notes=$(scripts/changelog-notes "$version" | sed \
+  -e 's/^#\{1,6\} *\(.*[^ ]\) *$/\1:/' \
+  -e 's/\*\*//g' \
+  -e 's/`//g' \
+  -e 's/\[\([^]]*\)\]([^)]*)/\1/g' \
+  -e 's/^/--   /' \
+  -e 's/[[:space:]]*$//')
 [[ -n $notes ]] || { echo "pre-release: no changelog notes for $version" >&2; exit 1; }
 
 for script in "${packages[@]}"; do

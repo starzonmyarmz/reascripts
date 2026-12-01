@@ -5,5 +5,5 @@ cd "$(dirname "$0")/.."
 lua=${LUA:-lua}
 luac=${LUAC:-luac}
 "$lua" -e 'assert(_VERSION == "Lua 5.4", "REAPER runs Lua 5.4, this is " .. _VERSION)'
-find Mastering "MIDI Editor" Rendering tests tools -name '*.lua' -print0 | xargs -0 -n1 "$luac" -p
+git ls-files -z --cached --others --exclude-standard -- '*.lua' | xargs -0 -n1 "$luac" -p
 "$lua" tests/run.lua

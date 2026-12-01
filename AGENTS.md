@@ -43,7 +43,7 @@ What was learned the hard way. Add to this list whenever something breaks in a w
 - REAPER runs Lua 5.4. Test with 5.4, which `scripts/test` checks.
 - Every script shares the repo's version. `scripts/pre-release.sh` writes it into each script's `@version`. reapack-index makes a version from each commit that changes it, so never edit it by hand.
 - The current version is the highest of the last tag and every script's `@version` (`scripts/version.sh`), so a script brought in from elsewhere never gets a lower version than the one people have installed.
-- Adding a category folder means adding it to `scripts/test`'s syntax check and to `tests/run.lua`'s `package.path`.
+- A package is any script one folder deep with an `@version` header. The release scripts find them through git, and `tests/run.lua` puts every `*/lib` on its path, so a new category needs no registering. `tests/` and `tools/` are skipped. Keep `@version` out of lib files, or releases will version them.
 - Scripts that change render settings save every key they set and put them back after rendering, including `RENDER_FORMAT2`, or the user's next render silently uses the script's settings.
 - `RENDER_SETTINGS` 32 ("Selected media items") is not a dry take: it still goes through the track's fader and FX, and only skips the master. 64 adds the master.
 - Rendering with action 42230 blocks until it finishes. When a file already exists, REAPER adds a `-001` suffix rather than asking.
