@@ -2,6 +2,16 @@
 
 REAPER scripts by Daniel Marino, published with ReaPack.
 
+## Scripts
+
+### Render selected takes to MP3
+
+Renders the active take of each selected item to its own 192 kbps MP3 into a folder you pick. Each file is named after its take and goes through the track and master FX. Your project's render settings stay as they were.
+
+With [js_ReaScriptAPI](https://forum.cockos.com/showthread.php?t=212174) installed you get a folder browser. Without it, the script asks for a path and remembers the last one.
+
+To run it from the item right-click menu, open Options → Customize menus/toolbars, choose **Media item context**, and add the action **Script: Render selected takes to MP3.lua**.
+
 ## Install
 
 1. In REAPER, open Extensions → ReaPack → Import repositories, and paste:
