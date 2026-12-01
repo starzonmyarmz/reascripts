@@ -1,5 +1,10 @@
 local root = arg[0]:match("^(.*)/tests/run%.lua$") or "."
-package.path = root .. "/Mastering/lib/?.lua;" .. root .. "/MIDI Editor/lib/?.lua;" .. root .. "/Rendering/lib/?.lua;" .. root .. "/tests/?.lua;" .. package.path
+local libs = io.popen('ls -d "' .. root .. '"/*/lib 2>/dev/null')
+for dir in libs:lines() do
+  package.path = dir .. "/?.lua;" .. package.path
+end
+libs:close()
+package.path = root .. "/tests/?.lua;" .. package.path
 
 local passed, failed = 0, 0
 
