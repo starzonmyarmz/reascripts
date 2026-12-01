@@ -15,7 +15,7 @@
 --   - Render selected takes to MP3: through the track and the master.
 --   - Render selected takes to MP3 (no master FX): through the track, skipping the master.
 --
---   Install js_ReaScriptAPI for a folder browser; without it the script asks for a path and remembers the last one.
+--   On macOS it opens the system folder browser. Elsewhere, install js_ReaScriptAPI for a folder browser; without it the script asks for a path and remembers the last one.
 -- @provides
 --   [main] .
 --   [main] Render selected takes to MP3 (no master FX).lua

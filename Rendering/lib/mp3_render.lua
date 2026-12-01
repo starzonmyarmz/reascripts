@@ -48,4 +48,37 @@ function M.normalize_folder(input, home)
   return path
 end
 
+local function applescript_string(s)
+  return '"' .. s:gsub('[\\"]', "\\%0") .. '"'
+end
+
+function M.choose_folder_script(prompt, last)
+  local lines = {
+    "activate",
+    "set loc to path to desktop",
+  }
+  if last and last ~= "" then
+    lines[#lines + 1] = "try"
+    lines[#lines + 1] = "  set loc to (POSIX file " .. applescript_string(last) .. ") as alias"
+    lines[#lines + 1] = "end try"
+  end
+  lines[#lines + 1] = "try"
+  lines[#lines + 1] = "  return POSIX path of (choose folder with prompt "
+    .. applescript_string(prompt)
+    .. " default location loc)"
+  lines[#lines + 1] = "on error number -128"
+  lines[#lines + 1] = '  return ""'
+  lines[#lines + 1] = "end try"
+  return table.concat(lines, "\n") .. "\n"
+end
+
+-- Returns the folder, false when canceled, or nil when the picker failed.
+function M.parse_choose_folder(output)
+  local code, rest = (output or ""):match("^(%-?%d+)\n?(.*)$")
+  if code ~= "0" then
+    return nil
+  end
+  return M.normalize_folder(rest) or false
+end
+
 return M
