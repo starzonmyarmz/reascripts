@@ -17,7 +17,13 @@ if [[ ${1:-} == --check ]]; then
 fi
 
 version=${1:?usage: scripts/pre-release.sh X.Y.Z}
-notes=$(scripts/changelog-notes "$version" | sed -e 's/^/--   /' -e 's/[[:space:]]*$//')
+notes=$(scripts/changelog-notes "$version" | sed \
+  -e 's/^#\{1,6\} *\(.*[^ ]\) *$/\1:/' \
+  -e 's/\*\*//g' \
+  -e 's/`//g' \
+  -e 's/\[\([^]]*\)\]([^)]*)/\1/g' \
+  -e 's/^/--   /' \
+  -e 's/[[:space:]]*$//')
 [[ -n $notes ]] || { echo "pre-release: no changelog notes for $version" >&2; exit 1; }
 
 for script in "${packages[@]}"; do
