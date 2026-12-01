@@ -1,10 +1,10 @@
 local fake = require("fake_reaper")
-local settings = require("settings")
+local settings = require("rearmg_settings")
 
 local function load_io(opts)
   _G.reaper = fake.new(opts)
-  package.loaded["reaper_io"] = nil
-  return require("reaper_io")
+  package.loaded["rearmg_reaper_io"] = nil
+  return require("rearmg_reaper_io")
 end
 
 local function defaults(over)

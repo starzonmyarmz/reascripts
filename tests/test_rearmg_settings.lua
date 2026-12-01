@@ -1,4 +1,4 @@
-local settings = require("settings")
+local settings = require("rearmg_settings")
 
 test("encode and decode round-trip every default", function()
   local s = settings.merge(settings.DEFAULTS, { scale_string = "a;b=c%d|e", seed = 2147483647 })

@@ -1,5 +1,5 @@
-local core = require("core")
-local settings = require("settings")
+local core = require("rearmg_core")
+local settings = require("rearmg_settings")
 
 local function defaults(over)
   return settings.sanitize(settings.merge(settings.DEFAULTS, over))

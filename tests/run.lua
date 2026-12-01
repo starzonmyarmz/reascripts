@@ -1,5 +1,5 @@
 local root = arg[0]:match("^(.*)/tests/run%.lua$") or "."
-package.path = root .. "/Rendering/lib/?.lua;" .. root .. "/tests/?.lua;" .. package.path
+package.path = root .. "/MIDI Editor/lib/?.lua;" .. root .. "/Rendering/lib/?.lua;" .. root .. "/tests/?.lua;" .. package.path
 
 local passed, failed = 0, 0
 

@@ -1,6 +1,6 @@
 -- @noindex
 
-local core = require("core")
+local core = require("rearmg_core")
 
 local M = {}
 

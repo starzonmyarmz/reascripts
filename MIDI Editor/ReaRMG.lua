@@ -24,18 +24,18 @@
 --   [main=main,midi_editor] .
 --   [main=main,midi_editor] ReaRMG - Repeat last.lua
 --   [main=main,midi_editor] ReaRMG - Re-roll.lua
---   lib/core.lua
---   lib/reaper_io.lua
---   lib/settings.lua
---   lib/ui.lua
+--   lib/rearmg_core.lua
+--   lib/rearmg_reaper_io.lua
+--   lib/rearmg_settings.lua
+--   lib/rearmg_ui.lua
 
 local dir = debug.getinfo(1, "S").source:match("@?(.*[/\\])")
 package.path = dir .. "lib/?.lua;" .. package.path
 
-local core = require("core")
-local settings = require("settings")
-local rio = require("reaper_io")
-local ui = require("ui")
+local core = require("rearmg_core")
+local settings = require("rearmg_settings")
+local rio = require("rearmg_reaper_io")
+local ui = require("rearmg_ui")
 
 local C = ui.C
 

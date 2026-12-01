@@ -3,9 +3,9 @@
 local dir = debug.getinfo(1, "S").source:match("@?(.*[/\\])")
 package.path = dir .. "lib/?.lua;" .. package.path
 
-local core = require("core")
-local settings = require("settings")
-local rio = require("reaper_io")
+local core = require("rearmg_core")
+local settings = require("rearmg_settings")
+local rio = require("rearmg_reaper_io")
 
 local s = settings.load_last() or settings.sanitize(settings.DEFAULTS)
 s.seed = core.new_seed(rio.entropy())

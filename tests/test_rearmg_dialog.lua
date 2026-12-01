@@ -84,7 +84,7 @@ local function run_dialog(opts)
   end
   _G.reaper = r
   _G.gfx = fake_gfx()
-  for _, mod in ipairs({ "core", "settings", "reaper_io", "ui" }) do
+  for _, mod in ipairs({ "rearmg_core", "rearmg_settings", "rearmg_reaper_io", "rearmg_ui" }) do
     package.loaded[mod] = nil
   end
   local script = (arg[0]:match("^(.*)/tests/run%.lua$") or ".") .. "/MIDI Editor/ReaRMG.lua"
@@ -211,7 +211,7 @@ end)
 
 test("every setting is a knob in a 3x2 grid at any width, and the seed sits above Re-roll", function()
   local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
-  local ui = require("ui")
+  local ui = require("rearmg_ui")
   local ids = { "length", "rests", "gate", "leap", "pull", "velocity" }
   for _, logical_w in ipairs({ 900, 460, 260 }) do
     g.w = logical_w * 2
@@ -229,7 +229,7 @@ end)
 test("an idle panel doesn't redraw until something changes", function()
   local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
   step(3)
-  local ui = require("ui")
+  local ui = require("rearmg_ui")
   local rests, gate = ui.rects.rests, ui.rects.gate
   g.mouse_x, g.mouse_y = (rests.x + 10) * 2, (rests.y + 10) * 2
   step()
@@ -293,14 +293,14 @@ test("floating, the window's own title bar carries the name and version instead 
   step()
   eq(g.title, "ReaRMG v" .. script_version())
   ok(not seen.ReaRMG, "no title in the panel")
-  eq(require("ui").rects.close, nil, "no close button")
+  eq(require("rearmg_ui").rects.close, nil, "no close button")
 end)
 
 test("shift-drag turns a knob five times more finely", function()
   local function turn(cap)
     local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
     step()
-    local ui = require("ui")
+    local ui = require("rearmg_ui")
     local r = ui.rects.rests
     g.mouse_x, g.mouse_y = (r.x + r.w / 2) * 2, (r.y + 20) * 2
     g.mouse_cap = 1 | cap
@@ -311,7 +311,7 @@ test("shift-drag turns a knob five times more finely", function()
     step()
     g.chars = { 27 }
     step()
-    return require("settings").load_last().rest - 15
+    return require("rearmg_settings").load_last().rest - 15
   end
   local coarse, fine = turn(0), turn(8)
   eq(coarse, 24, "40px moves Rests about a quarter of its range")
@@ -322,7 +322,7 @@ test("Gate's Legato and Mixed stops take a wide slice of the drag", function()
   local function drag_gate(px)
     local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
     step()
-    local r = require("ui").rects.gate
+    local r = require("rearmg_ui").rects.gate
     g.mouse_x, g.mouse_y = (r.x + r.w / 2) * 2, (r.y + 20) * 2
     g.mouse_cap = 1
     step()
@@ -332,7 +332,7 @@ test("Gate's Legato and Mixed stops take a wide slice of the drag", function()
     step()
     g.chars = { 27 }
     step()
-    local s = require("settings").load_last()
+    local s = require("rearmg_settings").load_last()
     return s.gate_mixed and "mixed" or s.gate
   end
   eq(drag_gate(12), 99, "short of the stop it's still a percent")
@@ -350,7 +350,7 @@ test("Gate marks its Legato and Mixed stops with dots, like Length's steps", fun
     circle(x, y, r, ...)
   end
   step()
-  local ui = require("ui")
+  local ui = require("rearmg_ui")
   local function dots_in(id)
     local rect, n = ui.rects[id], 0
     for _, c in ipairs(circles) do
@@ -368,12 +368,12 @@ end)
 test("the presets menu separates Surprise me and Save, and separators don't shift the choice", function()
   local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
   step()
-  local ui = require("ui")
+  local ui = require("rearmg_ui")
   local presets = ui.rects.presets
   g.menu_choice = 6
   click(g, presets.x + 5, presets.y + 5, step)
   eq(g.last_menu, "Melody|Bassline|Arp|Sparse pad||Surprise me||Save current settings...")
-  local settings = require("settings")
+  local settings = require("rearmg_settings")
   eq(settings.preset_names()[1], "4242", "item 6 is Save, not shifted by the two separators")
 end)
 
@@ -447,13 +447,13 @@ test("resource usage shows under the hint once turned on from the right-click me
   local line = shown("CPU")
   ok(line, "usage line drawn")
   ok(line:match("^ReaRMG is using [%d.]+%% of a CPU core and %d+ KB of memory%.$"), line)
-  eq(require("settings").load_show_resources(), true, "remembered")
+  eq(require("rearmg_settings").load_show_resources(), true, "remembered")
 end)
 
 test("the right-click menu picks an accent color and remembers it", function()
   local step, g = run_dialog({ ts = { 0, 8 }, track = "track" })
   step()
-  local ui = require("ui")
+  local ui = require("rearmg_ui")
   eq(ui.accent, "amber", "amber by default")
   g.menu_choice = 3
   g.mouse_x, g.mouse_y, g.mouse_cap = 400, 600, 2
@@ -463,7 +463,7 @@ test("the right-click menu picks an accent color and remembers it", function()
   eq(g.last_menu, "Dock panel||!Accent: Amber|Accent: Teal|Accent: Coral|Accent: Violet|Accent: Lime||Show resource usage")
   eq(ui.accent, "teal")
   eq(ui.C.accent, 0x2EC4B6FF)
-  local settings = require("settings")
+  local settings = require("rearmg_settings")
   eq(settings.load_accent(), "teal")
 end)
 
@@ -489,7 +489,7 @@ test("Gate reads a percent, then Legato, then Mixed one step further", function(
   local seen = drawn_strings(g)
   step(2)
   ok(seen["90%"], "Gate below full shows a percent")
-  local r = require("ui").rects.gate
+  local r = require("rearmg_ui").rects.gate
   g.mouse_x, g.mouse_y = (r.x + r.w / 2) * 2, (r.y + 20) * 2
   for _ = 1, 10 do
     g.mouse_wheel = 120
