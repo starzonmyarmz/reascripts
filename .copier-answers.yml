@@ -1,0 +1,18 @@
+_commit: 1bf3664
+_src_path: /Users/marino/Code/project-kit
+author: Daniel Marino
+description: REAPER scripts by Daniel Marino, published with ReaPack.
+design_doc: false
+display_name: ReaScripts
+name: reascripts
+oss_community: false
+owner: starzonmyarmz
+public: true
+reapack_category: Rendering
+ships:
+- github-release
+sponsors: true
+stack: reascript
+starter: false
+voice_doc: false
+year: 2026

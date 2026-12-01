@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+lua=${LUA:-lua}
+luac=${LUAC:-luac}
+"$lua" -e 'assert(_VERSION == "Lua 5.4", "REAPER runs Lua 5.4, this is " .. _VERSION)'
+find "Rendering" tests -name '*.lua' -print0 | xargs -0 -n1 "$luac" -p
+"$lua" tests/run.lua
