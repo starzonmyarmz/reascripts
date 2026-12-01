@@ -6,7 +6,7 @@ What changed for people using ReaScripts, newest first. Code-only work stays in 
 
 ### Added
 
-- **ReaRMG**, the random MIDI generator, moved here from its own repository, which no longer gets updates. Install it from ReaScripts and remove the old repository. Your settings carry over, but assign your shortcuts again.
+- **ReaRMG**, the random MIDI generator, moved here from its own repository, which is gone. Install it from ReaScripts and remove the old repository. Your settings carry over, but assign your shortcuts again.
 
 ## [0.1.0] - 2026-12-01
 
