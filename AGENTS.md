@@ -11,9 +11,8 @@ scripts/release --dry-run   # what the next release would be
 
 ## Layout
 
-- `Rendering/`: the ReaPack package. reapack-index skips files at the repo root, so it has to live in a category folder.
-  - `ReaScripts.lua`: the main action. Its header is the package's metadata (`@version`, `@changelog`, `@provides`).
-  - `lib/`: modules the actions `require`. Pure logic has no `reaper` calls, so it runs under plain `lua`.
+- One ReaPack index, many packages. Each package is a script in a category folder (`Rendering/`, …), since reapack-index skips files at the repo root. A script's header is its package's metadata (`@version`, `@changelog`, `@provides`).
+  - `<Category>/lib/`: modules the scripts `require`, one per package, named after it. Pure logic has no `reaper` calls, so it runs under plain `lua`.
 - `tests/`: `run.lua` runs every `test_*.lua` in the folder, with tiny `test`, `eq`, `near` and `ok` helpers.
 - `scripts/`: release tooling (`release`, `version.sh`, `pre-release.sh`, `changelog-notes`, `check-changelog`) and `test`.
 
@@ -23,8 +22,7 @@ What was learned the hard way. Add to this list whenever something breaks in a w
 
 - Tags are always `v` + the exact version. A tag without the `v` never triggers the release workflow.
 - REAPER runs Lua 5.4. Test with 5.4, which `scripts/test` checks.
-- The version lives in `@version` in `ReaScripts.lua`, written by `scripts/pre-release.sh`. reapack-index makes a version from each commit that changes it, so never edit it by hand.
-- Lib files carry `@noindex` and are listed in `@provides` without `[main]`, so they stay out of the Action List.
+- Every script shares the repo's version. `scripts/pre-release.sh` writes it into each script's `@version`. reapack-index makes a version from each commit that changes it, so never edit it by hand.- Lib files carry `@noindex` and are listed in `@provides` without `[main]`, so they stay out of the Action List.
 - Every change to the project ends in one undo point, so one undo takes it back: `Undo_BeginBlock`/`Undo_EndBlock` around synchronous work, or a single `Undo_OnStateChange2` at the end of work spread over `defer` calls.
 
 ## Conventions
