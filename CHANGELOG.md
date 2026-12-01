@@ -4,6 +4,8 @@ What changed for people using ReaScripts, newest first. Code-only work stays in 
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-01
+
 ### Added
 
 - **Render selected takes to MP3**: renders each selected item to its own 192 kbps MP3, through the track and master FX, into a folder you pick. Your project's render settings stay as they were.

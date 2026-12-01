@@ -1,9 +1,11 @@
 -- @description Render selected takes to MP3
 -- @author Daniel Marino
--- @version 0.0.0
+-- @version 0.1.0
 -- @changelog
---   - First version.
+--   ### Added
 --
+--   - **Render selected takes to MP3**: renders each selected item to its own 192 kbps MP3, through the track and master FX, into a folder you pick. Your project's render settings stay as they were.
+--   - **Render selected takes to MP3 (no master FX)**: the same, but skipping the master, so a master limiter doesn't end up in the files.
 -- @link https://github.com/starzonmyarmz/reascripts
 -- @about
 --   # Render selected takes to MP3
