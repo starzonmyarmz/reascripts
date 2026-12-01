@@ -4,7 +4,7 @@
 -- @changelog
 --   - The panel uses less CPU while it's open and idle.
 --
--- @link https://github.com/starzonmyarmz/rearmg
+-- @link https://github.com/starzonmyarmz/reascripts/blob/main/docs/rearmg.md
 -- @about
 --   # ReaRMG
 --

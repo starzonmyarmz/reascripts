@@ -12,9 +12,15 @@ scripts/release --dry-run   # what the next release would be
 ## Layout
 
 - One ReaPack index, many packages. Each package is a script in a category folder (`Rendering/`, …), since reapack-index skips files at the repo root. A script's header is its package's metadata (`@version`, `@changelog`, `@provides`).
+  - `MIDI Editor/ReaRMG.lua`: random MIDI generator, a panel with live preview drawn with REAPER's built-in `gfx`. `ReaRMG - Re-roll.lua` and `ReaRMG - Repeat last.lua` are headless actions in the same package. It moved here from its own repo with its history.
+    - `lib/rearmg_ui.lua`: immediate-mode widgets on `gfx` (knobs, buttons, dropdowns, native menus) with Retina scaling.
+    - `lib/rearmg_core.lua`: scales, the PRNG and the generators. Pure Lua.
+    - `lib/rearmg_settings.lua`: defaults, presets, ExtState encoding.
+    - `lib/rearmg_reaper_io.lua`: picks the target from context, reads and writes takes, snapshots, undo.
   - `Rendering/Render selected takes to MP3.lua`: renders each selected item's active take to a 192 kbps MP3, then restores the project's render settings. `(no master FX).lua` is a second action in the same package. Both are thin entry points into `lib/mp3_render_run.lua` (the REAPER shell) and `lib/mp3_render.lua` (pure settings).
-  - `<Category>/lib/`: modules the scripts `require`, one per package, named after it. Pure logic has no `reaper` calls, so it runs under plain `lua`.
-- `tests/`: `run.lua` runs every `test_*.lua` in the folder, with tiny `test`, `eq`, `near` and `ok` helpers.
+  - `<Category>/lib/`: modules the scripts `require`, prefixed with their package's name, since every package in a category installs into the same `lib` folder. Pure logic has no `reaper` calls, so it runs under plain `lua`.
+- `docs/`: one page per package (`rearmg.md`, …), which its `@link` points to. The README lists the packages and links to them.
+- `tests/`: `run.lua` runs every `test_*.lua` in the folder, with tiny `test`, `eq`, `near` and `ok` helpers. Test files are prefixed like the modules (`test_rearmg_core.lua`). `fake_reaper.lua` fakes the REAPER API calls `rearmg_reaper_io` uses, and `test_rearmg_dialog.lua` runs the panel for a few frames against a fake `gfx`.
 - `scripts/`: release tooling (`release`, `version.sh`, `pre-release.sh`, `changelog-notes`, `check-changelog`) and `test`.
 
 ## Invariants and footguns
@@ -24,11 +30,27 @@ What was learned the hard way. Add to this list whenever something breaks in a w
 - Tags are always `v` + the exact version. A tag without the `v` never triggers the release workflow.
 - REAPER runs Lua 5.4. Test with 5.4, which `scripts/test` checks.
 - Every script shares the repo's version. `scripts/pre-release.sh` writes it into each script's `@version`. reapack-index makes a version from each commit that changes it, so never edit it by hand.
+- The current version is the highest of the last tag and every script's `@version` (`scripts/version.sh`), so a script brought in from elsewhere never gets a lower version than the one people have installed.
+- Adding a category folder means adding it to `scripts/test`'s syntax check and to `tests/run.lua`'s `package.path`.
 - Scripts that change render settings save every key they set and put them back after rendering, including `RENDER_FORMAT2`, or the user's next render silently uses the script's settings.
 - `RENDER_SETTINGS` 32 ("Selected media items") is not a dry take: it still goes through the track's fader and FX, and only skips the master. 64 adds the master.
 - Rendering with action 42230 blocks until it finishes. When a file already exists, REAPER adds a `-001` suffix rather than asking.
 - Lib files carry `@noindex` and are listed in `@provides` without `[main]`, so they stay out of the Action List.
 - Every change to the project ends in one undo point, so one undo takes it back: `Undo_BeginBlock`/`Undo_EndBlock` around synchronous work, or a single `Undo_OnStateChange2` at the end of work spread over `defer` calls.
+
+### ReaRMG
+
+- Seeds must give the same notes everywhere, so randomness only comes from `core.rng`, never `math.random`. The golden values in `tests/test_rearmg_core.lua` guard this. Changing the order generators draw numbers in changes every saved seed's result. That includes draws that look wasted: `core.generate` draws a velocity even for notes it then skips.
+- Work in project QN, never seconds, so tempo changes stay on the grid.
+- Every write restores the snapshot first. Re-pitch uses note indices read from the untouched take, and they're only valid against that state.
+- Never write same-pitch overlapping notes. Generate is monophonic, and re-pitch excludes the pitches of overlapping neighbors.
+- ReaRMG depends on nothing but REAPER. Don't add ReaImGui, SWS or JS_ReaScriptAPI calls.
+- Its ExtState section stays `ReaRMG`, so settings from the old repo's installs carry over.
+- With `gfx.ext_retina`, `gfx` coordinates are physical pixels. Lay out in logical pixels and convert through `rearmg_ui.lua`, never call `gfx` drawing directly from the panel.
+- The panel only redraws when its redraw signature in `frame()` changes. Anything new that affects what's drawn must go into that signature, or it won't show until something else changes.
+- Knob bodies, knurling and track rings are drawn once into `gfx` image 32 and blitted. The cache keys on size only, so anything drawn there must not depend on the accent or the value.
+- An item made with `CreateNewMIDIItemInProj` isn't selected, so the next resolve won't find it through the selection. Track-and-time-selection targets reuse a MIDI item on that track that covers the selection, or every re-roll stacks a new item on the last.
+- `ui.menu` maps `gfx.showmenu`'s return value assuming separators (empty fields) aren't counted, as Lokasenna's GUI library does. If a menu choice ever lands one item off, that assumption is why.
 
 ## Conventions
 

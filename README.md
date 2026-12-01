@@ -4,15 +4,8 @@ REAPER scripts by Daniel Marino, published with ReaPack.
 
 ## Scripts
 
-### Render selected takes to MP3
-
-Renders the active take of each selected item to its own 192 kbps MP3 into a folder you pick. Each file is named after its take and goes through the track and master FX. Your project's render settings stay as they were.
-
-**Render selected takes to MP3 (no master FX)** does the same but skips the master, for when a limiter or other master processing shouldn't end up in the files. The track's fader and FX still apply.
-
-With [js_ReaScriptAPI](https://forum.cockos.com/showthread.php?t=212174) installed you get a folder browser. Without it, the script asks for a path and remembers the last one.
-
-To run it from the item right-click menu, open Options → Customize menus/toolbars, choose **Media item context**, and add the action **Script: Render selected takes to MP3.lua**.
+- **[ReaRMG](docs/rearmg.md)**: writes random MIDI notes in a key over a time selection, or re-pitches selected notes. Seeded, with one-key re-rolls.
+- **[Render selected takes to MP3](docs/render-selected-takes-to-mp3.md)**: renders each selected item's active take to its own 192 kbps MP3 in a folder you pick, with or without the master FX.
 
 ## Install
 
@@ -22,9 +15,13 @@ To run it from the item right-click menu, open Options → Customize menus/toolb
    ```
 2. In Extensions → ReaPack → Browse packages, install the scripts you want.
 
-Manual install: download the [latest release](https://github.com/starzonmyarmz/reascripts/releases/latest), copy its category folders (such as `Rendering`) into REAPER's `Scripts` folder, then load each script from Actions → Load ReaScript.
+Manual install: download the [latest release](https://github.com/starzonmyarmz/reascripts/releases/latest), copy its category folders (such as `MIDI Editor` and `Rendering`) into REAPER's `Scripts` folder, then load each script from Actions → Load ReaScript.
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+
+## Vibe-coded
+
+These scripts were written with [Claude Code](https://claude.com/claude-code). I designed them, steered every change and use them in REAPER, and the tests run on every push, but most of the code was written by an AI. Bug reports are welcome.
 
 ## License
 
