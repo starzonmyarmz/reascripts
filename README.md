@@ -10,11 +10,12 @@ REAPER scripts by Daniel Marino, published with ReaPack.
 
 ## Install
 
-1. In REAPER, open Extensions → ReaPack → Import repositories, and paste:
+1. Install [ReaPack](https://reapack.com), then restart REAPER.
+2. In REAPER, open Extensions → ReaPack → Import repositories, and paste:
    ```
    https://starzonmyarmz.github.io/reascripts/index.xml
    ```
-2. In Extensions → ReaPack → Browse packages, install the scripts you want.
+3. In Extensions → ReaPack → Browse packages, install the scripts you want.
 
 Manual install: download the [latest release](https://github.com/starzonmyarmz/reascripts/releases/latest), copy its category folders (such as `MIDI Editor`, `Mastering` and `Rendering`) into REAPER's `Scripts` folder, then load each script from Actions → Load ReaScript.
 
