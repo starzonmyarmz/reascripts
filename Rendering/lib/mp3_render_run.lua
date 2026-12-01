@@ -4,8 +4,33 @@ local m = require("mp3_render")
 
 local RENDER_WITH_LAST_SETTINGS = 42230
 
+local function is_mac()
+  local os_name = reaper.GetOS()
+  return os_name:find("OSX") or os_name:find("macOS")
+end
+
+local function choose_folder_mac(last)
+  local script = os.tmpname()
+  local f = io.open(script, "w")
+  if not f then
+    os.remove(script)
+    return nil
+  end
+  f:write(m.choose_folder_script("Render MP3s to", last))
+  f:close()
+  local output = reaper.ExecProcess('/usr/bin/osascript "' .. script .. '"', 0)
+  os.remove(script)
+  return m.parse_choose_folder(output)
+end
+
 local function ask_folder(title)
   local last = reaper.GetExtState(m.EXT_SECTION, m.EXT_KEY)
+  if is_mac() then
+    local folder = choose_folder_mac(last)
+    if folder ~= nil then
+      return folder or nil
+    end
+  end
   if reaper.JS_Dialog_BrowseForFolder then
     local rv, path = reaper.JS_Dialog_BrowseForFolder("Render MP3s to", last)
     if rv ~= 1 then

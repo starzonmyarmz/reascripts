@@ -8,7 +8,7 @@ Renders the active take of each selected item to its own 192 kbps MP3 into a fol
 
 Add the ReaScripts repository as the [README](../README.md#install) describes, then install **Render selected takes to MP3** from Extensions → ReaPack → Browse packages. It comes with both actions.
 
-With [js_ReaScriptAPI](https://forum.cockos.com/showthread.php?t=212174) installed you get a folder browser. Without it, the script asks for a path and remembers the last one.
+On macOS the script opens the system folder browser, starting at the last folder you picked, so shortcuts like ⌘D for the Desktop work. On Windows and Linux you get a folder browser with [js_ReaScriptAPI](https://forum.cockos.com/showthread.php?t=212174) installed. Without it, the script asks for a path and remembers the last one.
 
 ## Use
 
