@@ -1,12 +1,15 @@
--- @description Stockpot: master to a reference with stock plugins
+-- @description Stockpot (experimental): master to a reference with stock plugins
 -- @author Daniel Marino
 -- @version 0.0.0
 -- @changelog
 --   - First version.
 --
--- @link https://github.com/starzonmyarmz/stockpot
+-- @link https://github.com/starzonmyarmz/reascripts/blob/main/docs/stockpot.md
 -- @about
---   # Stockpot
+--   # Stockpot (experimental)
+--
+--   Experimental: it works, but its results and controls may still change
+--   a lot between versions. Check what it does by ear.
 --
 --   Masters your song toward a reference track you love, using only
 --   REAPER's stock plugins. It builds a real ReaEQ and ReaLimit chain on

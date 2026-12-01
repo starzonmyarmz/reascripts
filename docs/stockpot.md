@@ -1,0 +1,42 @@
+# Stockpot
+
+**Experimental.** It works, but its results and controls may still change a lot between versions. Check what it does by ear.
+
+A REAPER script that masters your song toward a reference track with stock ReaPlugs, and explains every move.
+
+Stockpot doesn't print a finished file. It builds a real ReaEQ and ReaLimit chain on your master and tells you what each move does and why. You get a solid starting point in one click, you learn from it, and the project opens on any REAPER install with nothing extra to buy.
+
+- **Matches a reference:** the tone of its loudest 30 seconds, and its loudness.
+- **Explains itself:** "Cut 2.5 dB at 300 Hz: muddier than the reference here."
+- **Knows its limits:** EQ moves and limiting are capped. Anything bigger is reported as something to fix in the mix.
+- **Honest A/B:** compare with Original level-matched, so louder doesn't win.
+- **Safe to re-run:** it replaces its own chain, puts it after your master FX, restores your render settings, and one undo removes everything.
+- Stock plugins only. No ReaImGui, no SWS.
+
+It doesn't mix for you. Mastering only, for now.
+
+## Install
+
+Add the ReaScripts repository as the [README](../README.md#install) describes, then install **Stockpot** from Extensions → ReaPack → Browse packages.
+
+It needs REAPER 7.06 or newer and nothing else.
+
+## Use
+
+1. Run **Stockpot** from the Action List.
+2. Choose a reference: a finished song you'd like yours to sound like. A WAV or FLAC is best, since streaming rips lose top end.
+3. Press **Master to reference**. Stockpot renders your mix, listens, builds the chain and renders again to check. A time selection limits it to that part of the song.
+4. Read the report, then press **Original** and **Stockpot** (or A) to compare. Space plays and stops.
+
+To aim for a sound rather than one song, set **Aim for** to **A folder of songs** and pick any song in a folder. Stockpot averages up to 20 of them into one target.
+
+| Control | What it does |
+|---|---|
+| Loudness | Match the reference, or a fixed -14, -11 or -9 LUFS, measured on the loudest 30 seconds |
+| EQ limit | The most any one EQ move may boost or cut (default ±4 dB) |
+| Limiting | The most the limiter may squash the loudest peak (default 3 dB) |
+| Ceiling | The highest true peak allowed (default -1 dBTP) |
+
+Everything Stockpot adds is in one FX container on the master called **Stockpot master**: two ReaEQs for tone, ReaLimit, and a ReaEQ that only does the A/B level match. Open it, look and tweak. Right-click the panel to remove it, dock the panel or change its color.
+
+If something doesn't work, [open an issue](https://github.com/starzonmyarmz/reascripts/issues) with your REAPER version and the message Stockpot showed.
