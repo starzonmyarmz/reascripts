@@ -94,9 +94,9 @@ local function load_engine(f)
     end,
     PreventUIRefresh = function() end,
   }
-  package.loaded["reaper_io"] = f
-  package.loaded["engine"] = nil
-  return require("engine")
+  package.loaded["stockpot_reaper_io"] = f
+  package.loaded["stockpot_engine"] = nil
+  return require("stockpot_engine")
 end
 
 local function run(engine, s)
@@ -114,7 +114,7 @@ local function run(engine, s)
   return a, b
 end
 
-local settings = require("settings")
+local settings = require("stockpot_settings")
 
 test("a run reaches the reference's loudness and leaves an undo point", function()
   local f = fake_rio({ mix_db = -10 })

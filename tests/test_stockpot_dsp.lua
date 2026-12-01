@@ -1,4 +1,4 @@
-local dsp = require("dsp")
+local dsp = require("stockpot_dsp")
 
 local function sine(fs, seconds, freq, db, opts)
   opts = opts or {}

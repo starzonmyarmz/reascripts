@@ -1,4 +1,4 @@
-local report = require("report")
+local report = require("stockpot_report")
 
 local function fake_gfx()
   local g = { w = 760, h = 1360, ext_retina = 0, mouse_x = 0, mouse_y = 0, mouse_cap = 0, mouse_wheel = 0, x = 0, y = 0, clear = 0, chars = {}, strings = {}, dock_state = 0, menu_choice = 0 }
@@ -73,7 +73,7 @@ local function load_panel()
   _G.gfx = fake_gfx()
   local runs = 0
   local chain = false
-  package.loaded["reaper_io"] = {
+  package.loaded["stockpot_reaper_io"] = {
     parts = function()
       return chain and { tone1 = 1, tone2 = 2, limiter = 3, level = 4 } or nil
     end,
@@ -87,7 +87,7 @@ local function load_panel()
       chain = false
     end,
   }
-  package.loaded["engine"] = {
+  package.loaded["stockpot_engine"] = {
     canceled = false,
     folder_songs = function()
       return {}
@@ -102,12 +102,12 @@ local function load_panel()
       }
     end,
   }
-  for _, mod in ipairs({ "settings", "ui" }) do
+  for _, mod in ipairs({ "stockpot_settings", "stockpot_ui" }) do
     package.loaded[mod] = nil
   end
   local root = arg[0]:match("^(.*)/tests/run%.lua$") or "."
   dofile(root .. "/Mastering/Stockpot.lua")
-  local ui = require("ui")
+  local ui = require("stockpot_ui")
 
   local p = {}
   function p.frame()

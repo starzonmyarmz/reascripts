@@ -1,5 +1,5 @@
-local plan = require("plan")
-local params = require("params")
+local plan = require("stockpot_plan")
+local params = require("stockpot_params")
 
 test("target follows the reference unless a number is picked", function()
   eq(plan.target_lufs("reference", -9.5), -9.5)

@@ -1,7 +1,7 @@
 -- @noindex
 
-local dsp = require("dsp")
-local params = require("params")
+local dsp = require("stockpot_dsp")
+local params = require("stockpot_params")
 
 local M = {}
 

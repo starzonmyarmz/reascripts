@@ -1,6 +1,6 @@
 -- @noindex
 
-local plan = require("plan")
+local plan = require("stockpot_plan")
 
 local M = {}
 

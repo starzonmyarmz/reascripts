@@ -3,10 +3,10 @@
 local dir = debug.getinfo(1, "S").source:match("@?(.*[/\\])")
 package.path = dir .. "../Mastering/lib/?.lua;" .. package.path
 
-local analysis = require("analysis")
-local dsp = require("dsp")
-local params = require("params")
-local rio = require("reaper_io")
+local analysis = require("stockpot_analysis")
+local dsp = require("stockpot_dsp")
+local params = require("stockpot_params")
+local rio = require("stockpot_reaper_io")
 
 local lines, failures = {}, 0
 

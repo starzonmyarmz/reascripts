@@ -1,4 +1,4 @@
-local analysis = require("analysis")
+local analysis = require("stockpot_analysis")
 
 local FS = 16000
 

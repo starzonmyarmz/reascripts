@@ -1,7 +1,7 @@
 -- @noindex
 
-local eqfit = require("eqfit")
-local plan = require("plan")
+local eqfit = require("stockpot_eqfit")
+local plan = require("stockpot_plan")
 
 local M = {}
 

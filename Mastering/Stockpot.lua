@@ -16,24 +16,24 @@
 --   Needs REAPER 7.06 or newer and nothing else.
 -- @provides
 --   [main] .
---   lib/analysis.lua
---   lib/dsp.lua
---   lib/engine.lua
---   lib/eqfit.lua
---   lib/params.lua
---   lib/plan.lua
---   lib/reaper_io.lua
---   lib/report.lua
---   lib/settings.lua
---   lib/ui.lua
+--   lib/stockpot_analysis.lua
+--   lib/stockpot_dsp.lua
+--   lib/stockpot_engine.lua
+--   lib/stockpot_eqfit.lua
+--   lib/stockpot_params.lua
+--   lib/stockpot_plan.lua
+--   lib/stockpot_reaper_io.lua
+--   lib/stockpot_report.lua
+--   lib/stockpot_settings.lua
+--   lib/stockpot_ui.lua
 
 local dir = debug.getinfo(1, "S").source:match("@?(.*[/\\])")
 package.path = dir .. "lib/?.lua;" .. package.path
 
-local engine = require("engine")
-local rio = require("reaper_io")
-local settings = require("settings")
-local ui = require("ui")
+local engine = require("stockpot_engine")
+local rio = require("stockpot_reaper_io")
+local settings = require("stockpot_settings")
+local ui = require("stockpot_ui")
 
 local C = ui.C
 

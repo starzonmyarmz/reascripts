@@ -1,5 +1,5 @@
-local report = require("report")
-local settings = require("settings")
+local report = require("stockpot_report")
+local settings = require("stockpot_settings")
 
 local before = { integrated = -18.2, section_lufs = -16, true_peak = -3.1, lra = 7.4 }
 local after = { integrated = -10.3, section_lufs = -9, true_peak = -1.0, lra = 5.2 }

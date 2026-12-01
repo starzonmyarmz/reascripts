@@ -1,5 +1,5 @@
-local dsp = require("dsp")
-local eqfit = require("eqfit")
+local dsp = require("stockpot_dsp")
+local eqfit = require("stockpot_eqfit")
 
 local centers = dsp.band_centers(20, 20000, 6)
 

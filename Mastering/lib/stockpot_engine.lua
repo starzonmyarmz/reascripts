@@ -1,10 +1,10 @@
 -- @noindex
 
-local analysis = require("analysis")
-local eqfit = require("eqfit")
-local plan = require("plan")
-local report = require("report")
-local rio = require("reaper_io")
+local analysis = require("stockpot_analysis")
+local eqfit = require("stockpot_eqfit")
+local plan = require("stockpot_plan")
+local report = require("stockpot_report")
+local rio = require("stockpot_reaper_io")
 
 local M = {}
 

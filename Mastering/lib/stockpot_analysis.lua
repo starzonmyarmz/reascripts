@@ -1,7 +1,7 @@
 -- @noindex
 
-local dsp = require("dsp")
-local eqfit = require("eqfit")
+local dsp = require("stockpot_dsp")
+local eqfit = require("stockpot_eqfit")
 
 local M = {}
 
