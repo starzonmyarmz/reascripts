@@ -7,3 +7,4 @@ What changed for people using ReaScripts, newest first. Code-only work stays in 
 ### Added
 
 - **Render selected takes to MP3**: renders each selected item to its own 192 kbps MP3, through the track and master FX, into a folder you pick. Your project's render settings stay as they were.
+- **Render selected takes to MP3 (no master FX)**: the same, but skipping the master, so a master limiter doesn't end up in the files.

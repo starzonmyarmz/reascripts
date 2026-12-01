@@ -25,12 +25,16 @@ test("normalize_folder treats blank input as cancelled", function()
 end)
 
 test("render_settings renders selected items through master to MP3 only", function()
-  local s = m.render_settings("/out")
+  local s = m.render_settings("/out", m.SOURCE_VIA_MASTER)
   eq(s.numbers.RENDER_SETTINGS, 64)
   eq(s.numbers.RENDER_ADDTOPROJ, 0)
   eq(s.strings.RENDER_FILE, "/out")
   eq(s.strings.RENDER_PATTERN, "$item")
   eq(s.strings.RENDER_FORMAT2, "", "no secondary format")
+end)
+
+test("render_settings skips the master for the no-master-FX action", function()
+  eq(m.render_settings("/out", m.SOURCE_SKIP_MASTER).numbers.RENDER_SETTINGS, 32)
 end)
 
 test("render_settings only touches keys it saves and restores", function()
@@ -41,7 +45,7 @@ test("render_settings only touches keys it saves and restores", function()
   for _, k in ipairs(m.STRING_KEYS) do
     saved[k] = true
   end
-  local s = m.render_settings("/out")
+  local s = m.render_settings("/out", m.SOURCE_VIA_MASTER)
   for k in pairs(s.numbers) do
     ok(saved[k], k .. " is not restored")
   end
